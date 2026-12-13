@@ -57,9 +57,18 @@ async function boot() {
   skeleton();
   let me;
   try { me = await api('/api/account?op=me'); } catch (e: any) { return gate(`<p class="acc-err">${esc(e.message)}</p><button class="btn" onclick="location.reload()">Try again</button>`); }
-  whoEl.innerHTML = `<div class="who">${me.user.picture ? `<img src="${esc(me.user.picture)}" referrerpolicy="no-referrer" alt="">` : ''}<span>${esc(me.user.email)}</span></div>
-    ${me.isAdmin ? '<a class="ghost" href="/admin" style="display:inline-flex;align-items:center;text-decoration:none">Admin</a>' : ''}
-    <button class="ghost" id="out">Sign out</button>`;
+  const av = me.user.picture ? `<img src="${esc(me.user.picture)}" referrerpolicy="no-referrer" alt="">` : `<span class="av sm">${esc((me.user.name || me.user.email || '?')[0].toUpperCase())}</span>`;
+  whoEl.innerHTML = `<div class="pm"><button class="pm-btn" id="pmBtn" aria-haspopup="menu" aria-expanded="false" aria-label="Account menu">${av}</button>
+    <div class="pm-menu" id="pmMenu" role="menu" hidden>
+      <div class="pm-id">${av}<div><b>${esc(me.user.name || me.org.name || '')}</b><small>${esc(me.user.email)}</small></div></div>
+      ${me.isAdmin ? '<a role="menuitem" href="/admin">Admin</a>' : ''}
+      <button role="menuitem" id="out">Sign out</button>
+    </div></div>`;
+  const btn = document.getElementById('pmBtn')!, menu = document.getElementById('pmMenu')!;
+  const close = () => { menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
+  btn.onclick = (e) => { e.stopPropagation(); menu.hidden = !menu.hidden; btn.setAttribute('aria-expanded', String(!menu.hidden)); };
+  document.addEventListener('click', (e) => { if (!menu.contains(e.target as Node)) close(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
   document.getElementById('out')!.onclick = signOut;
   if (!me.org) return onboard(me.user.name);
   document.getElementById('subtitle')!.textContent = `Owner dashboard · ${me.org.name}`;
