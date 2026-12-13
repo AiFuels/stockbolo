@@ -87,6 +87,8 @@ type Handlers = {
 // A small Gemini Live client over the raw WebSocket protocol. The same messages work against the
 // Gemini API (ephemeral token) and Vertex AI (through our proxy), so the backend is a server setting.
 export class Agent {
+  /** The café the agent works for (a signed-in owner's café, or the demo kitchen). */
+  cafe = 'Kesar Café, Pune';
   ws?: WebSocket; model = ''; backend = ''; resumeHandle?: string; closing = false; connected = false;
   mode: 'ptt' | 'auto' = 'ptt';
   constructor(private h: Handlers) {}
@@ -106,7 +108,7 @@ export class Agent {
       ws.onopen = () => ws.send(JSON.stringify({ setup: {
         model: j.model,
         generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } } },
-        systemInstruction: { parts: [{ text: SYSTEM + (this.mode === 'auto' ? AUTO_NOTE : '') }] },
+        systemInstruction: { parts: [{ text: SYSTEM.replace('Kesar Café, Pune', this.cafe) + (this.mode === 'auto' ? AUTO_NOTE : '') }] },
         tools: [{ functionDeclarations: [...declarations, ...placesDeclarations] }],
         // Push-to-talk: we mark the start and end of speech ourselves, so clattering pans never "interrupt".
         // Always-on: Gemini's own voice detection, tuned down so it needs clear speech, not clatter.

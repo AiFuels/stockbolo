@@ -88,7 +88,7 @@ Turn on **Kitchen noise** to see that clatter never triggers it. **Reset** resto
 
 ```mermaid
 flowchart LR
-  mic["🎙️ Browser mic<br/>always on, 16 kHz"] -->|"POST /api/token"| run["Cloud Run service<br/>app, /owner, /api, Live proxy"]
+  mic["🎙️ Browser mic<br/>always on, 16 kHz"] -->|"POST /api/token"| run["Cloud Run service<br/>one-page app, /api, Live proxy"]
   run -->|"signed 2-min ticket"| mic
   mic <==>|"WebSocket + ticket"| run
   run <==>|"service identity, no key file"| gemini["Gemini Live<br/>native audio<br/>on Vertex AI"]
@@ -168,7 +168,7 @@ GEMINI_API_KEY=your-key npm run dev     # http://localhost:5173
 
 That uses the Gemini API directly. For the Vertex AI path, deploy the Worker in `proxy/` to Cloudflare and set the variables below.
 
-Code map: `src/live.ts` (Live session, tools, prompt) · `src/store.ts` (data, tools, approval gate) · `src/audio.ts` (mic, playback, noise) · `src/main.ts` (UI) · `api/` (tickets, accounts) · `server/server.mjs` (Cloud Run server and Live proxy).
+Code map: `src/live.ts` (Live session, tools, prompt) · `src/store.ts` (data, tools, approval gate) · `src/audio.ts` (mic, playback, noise) · `src/app.ts` (the one page: 3D café, stations, books, sign-in) · `src/voice.ts` (voice dock) · `src/panels.ts` (orders, suppliers, actions, activity) · `src/cloud.ts` (signed-in café: Firestore sync) · `api/` (tickets, accounts) · `server/server.mjs` (Cloud Run server and Live proxy).
 
 </details>
 
@@ -180,7 +180,7 @@ Everything runs as one Cloud Run service (`stockbolo`, project `aifuels-labs`, `
 | Variable | Purpose |
 |---|---|
 | `TICKET_SECRET` | Signs the short-lived Live tickets |
-| `GOOGLE_CLIENT_ID` | Google sign-in for /owner and /admin |
+| `GOOGLE_CLIENT_ID` | Google sign-in on / and /admin |
 | `ADMIN_EMAILS` | Who can open /admin |
 | `VITE_GMAPS_KEY` | Maps key baked into the frontend (referrer-restricted) |
 | `GCP_PROJECT`, `GCP_REGION`, `LIVE_MODEL` | Plain settings |

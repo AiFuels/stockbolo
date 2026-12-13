@@ -12,6 +12,7 @@
 //   POST ?op=acceptInvite {token}    -> join the café on the invite (must be signed in with the invited email)
 //   GET  ?op=data                    -> items, suppliers, orders                         (any role)
 //   POST ?op=count {id, stock}       -> record a stock count                             (any role)
+//   POST ?op=draft {supplier, lines} -> a new order waiting for approval (voice agent)    (any role)
 //   POST ?op=item / delItem / order / receive                                           (manager+)
 //   GET  ?op=team                    -> members (+ pending invites for owners)          (any role)
 //   POST ?op=invite {email, role}    -> pending invite + link, expires in 7 days         (owner)
@@ -26,7 +27,7 @@ export type Role = typeof ROLES[number];
 const RANK: Record<Role, number> = { staff: 1, manager: 2, owner: 3 };
 // Minimum role for each op. Anything not listed here is refused.
 export const NEEDS: Record<string, Role> = {
-  data: 'staff', count: 'staff', team: 'staff',
+  data: 'staff', count: 'staff', draft: 'staff', team: 'staff',
   item: 'manager', delItem: 'manager', order: 'manager', receive: 'manager',
   invite: 'owner', revokeInvite: 'owner', setRole: 'owner', removeMember: 'owner', renameOrg: 'owner', deleteOrg: 'owner',
 };
@@ -212,6 +213,20 @@ export async function handle(me: Who, req: any, res: any, db: Firestore = fs()) 
       await ref.update({ stock, updatedAt: now, countedBy: me.email, countedAt: now });
       return send(200, { ok: true });
     }
+    if (op === 'draft') {
+      // Drafting never sends anything: the order waits for a manager or owner to approve it.
+      const supplier = cleanId(b.supplier);
+      const raw = Array.isArray(b.lines) ? b.lines.slice(0, 50) : [];
+      const lines = raw.map((l: any) => ({
+        name: String(l?.name || '').trim().slice(0, 60), qty: Number(l?.qty), unit: String(l?.unit || 'kg').slice(0, 10),
+        rate: Math.max(0, Number(l?.rate) || 0), ...(cleanId(l?.itemId) ? { itemId: cleanId(l.itemId) } : {}),
+      })).filter((l: any) => l.name && Number.isFinite(l.qty) && l.qty > 0 && l.qty <= 1e5);
+      if (!supplier || !lines.length) return send(400, { error: 'Give a supplier and at least one item with a quantity' });
+      if (!(await orgRef.collection('suppliers').doc(supplier).get()).exists) return send(404, { error: 'Supplier not found' });
+      const total = Math.round(lines.reduce((a: number, l: any) => a + l.qty * l.rate, 0));
+      const ref = await orgRef.collection('orders').add({ supplier, lines, total, status: 'pending', createdAt: now, createdBy: me.email, reason: String(b.reason || '').slice(0, 200) });
+      return send(200, { ok: true, id: ref.id });
+    }
     if (op === 'item') {
       const name = String(b.name || '').trim().slice(0, 60);
       if (!name) return send(400, { error: 'Item name needed' });
@@ -258,7 +273,7 @@ export async function handle(me: Who, req: any, res: any, db: Firestore = fs()) 
         for (const [id, qty] of quantities) {
           tx.update(orgRef.collection('items').doc(id), { stock: FieldValue.increment(qty), updatedAt: now });
         }
-        tx.update(ref, { status: 'delivered', deliveredAt: now });
+        tx.update(ref, { status: 'delivered', deliveredAt: now, receivedBy: me.email, ...(typeof b.onTime === 'boolean' ? { onTime: b.onTime } : {}) });
       });
       if (error) return send(409, { error });
       return send(200, { ok: true });

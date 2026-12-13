@@ -1,0 +1,176 @@
+/* One page: the café fills the screen; the brand, stations, voice dock and books float above it. */
+
+/* Still picture first (instant), 3D fades in over it once the first frame is drawn. */
+#still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; transition: opacity .7s ease; }
+.floor #restaurant { position: absolute; inset: 0; z-index: 1; opacity: 0; transition: opacity .7s ease; }
+body.live3d .floor #restaurant { opacity: 1; }
+body.live3d #still { opacity: 0; pointer-events: none; }
+.floor.flat #still { opacity: 1; }
+.floor::after { z-index: 1; }
+
+/* Header: brand left, noise and sign-in right, on the same dark wooden boards as the stations. */
+.wrap:has(.floor) .top { display: flex; justify-content: space-between; align-items: flex-start; }
+.game .top-right { gap: 8px; flex-wrap: nowrap; }
+.game .noisebox, .signin-btn, .pm-btn.more {
+  color: #fff6df; background: #392114f5; border: 2px solid #efbe78; border-radius: 18px;
+  box-shadow: 0 4px 0 #45200f, 0 8px 20px #2b100860;
+}
+.game .noisebox { padding: 5px 10px 5px 6px; }
+.game .noisebox .toggle { background: transparent; border: 0; color: inherit; height: 32px; }
+.game .noisebox input { width: 70px; accent-color: #ffb74f; }
+.game .noisebox:not(:has([aria-pressed=true])) input { display: none; }
+.signin-btn { height: 46px; padding: 0 18px; font: 800 16px var(--display); cursor: pointer; }
+.signin-btn:hover, .pm-btn.more:hover { background: #4a2b18; }
+.pm-btn.more { width: 46px; height: 46px; font: 800 20px/1 var(--display); display: grid; place-items: center; }
+#who { display: flex; gap: 8px; align-items: center; }
+
+/* Venue picker sits under the brand. */
+.game #venue { top: 92px; left: 24px; right: auto; transform: none; }
+
+/* Stations: a column on the left on wide screens. */
+.game .stations {
+  left: 24px; top: 152px; bottom: auto; transform: none;
+  flex-direction: column; align-items: stretch;
+  max-height: calc(100dvh - 176px); overflow-y: auto; scrollbar-width: none;
+}
+.game .station { min-width: 196px; padding: 7px 14px 7px 8px; font-size: 16px; }
+.game .station svg { width: 34px; height: 34px; padding: 6px; }
+.game .station:where(#station-approvals) svg { background: #167059; }
+.game .station:where(#station-actions) svg { background: #a2572b; }
+.game .station:where(#station-activity) svg { background: #4b5563; }
+.game .station:where(#station-team) svg { background: #5b3a8a; }
+.game .spend { top: 92px; right: 24px; left: auto; bottom: auto; }
+
+/* Voice dock: mascot and captions, bottom centre. */
+.voice {
+  position: absolute; z-index: 2; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+  display: flex; align-items: flex-end; gap: 10px; pointer-events: none;
+}
+.voice > * { pointer-events: auto; }
+.voice .ptt-wrap { width: 128px; height: 128px; margin: 0; flex: none; }
+.voice .ptt { width: 96px; height: 96px; background: #fff6e3; border: 3px solid #efbe78; box-shadow: 0 5px 0 #45200f, 0 10px 26px #2b100870; }
+.voice .ptt .mascot { width: 74px; height: 74px; }
+.voice .ptt-label {
+  position: absolute; bottom: -14px; left: 50%; transform: translateX(-50%); white-space: nowrap;
+  background: #392114; color: #fff6df; font: 700 11px var(--font); padding: 3px 9px; border-radius: 99px; border: 1.5px solid #efbe78;
+}
+.v-caps {
+  order: 2; width: min(430px, 38vw); max-height: min(300px, 40dvh); display: flex; flex-direction: column;
+  background: #fff6e3f2; border: 2px solid #efbe78; border-radius: 20px; box-shadow: 0 4px 0 #45200f, 0 8px 22px #2b100860;
+  overflow: hidden; margin-bottom: 14px; backdrop-filter: blur(6px);
+}
+.v-head { display: flex; align-items: center; gap: 8px; padding: 8px 10px 4px 12px; }
+.v-head .pill { height: 26px; font-size: 12px; padding: 0 10px; background: #fff; }
+.v-head .hint { flex: 1; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v-head .endbtn { height: 26px; padding: 0 10px; border-radius: 99px; background: #b53519; color: #fff; font: 700 12px var(--font); }
+.cap-toggle { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; color: var(--muted); }
+.cap-toggle svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+.cap-toggle:hover { background: #f0dfc4; }
+.voice .transcript { border-top: 0; padding: 4px 12px 8px; min-height: 60px; }
+.voice .transcript .empty p { font: 700 12px var(--font); color: var(--muted); margin-bottom: 4px; }
+.voice .tries { padding: 0; list-style: none; display: grid; gap: 4px; }
+.voice .tries li { display: flex; gap: 8px; font-size: 12.5px; }
+.voice .tries span { font-weight: 700; color: #167059; width: 56px; flex: none; }
+.voice .typebox { border-top: 1px solid #dec49e; }
+.voice .typebox input { background: #fff; }
+body.caps-off .v-caps .transcript, body.caps-off .v-caps .typebox { display: none; }
+body.caps-off .v-caps { width: auto; }
+body.caps-off .v-head .hint { display: none; }
+
+/* Notice and toast clear the dock. */
+.game #notice, .game .floor-status { bottom: 168px; }
+.game .toast { bottom: 170px; }
+
+/* Books (dialogs) and sign-in share the ledger look; the suppliers map needs a height. */
+.ledger .tab { display: flex; padding: 0; overflow: visible; }
+.ledger .map { height: 280px; border-radius: 14px; overflow: hidden; flex: none; }
+.ledger .order { background: #fff; }
+.signin-book .sbox { display: grid; gap: 14px; justify-items: start; padding: 8px 4px 4px; max-width: 460px; }
+.signin-book .sbox input { width: 100%; }
+.signin-book .ssub { color: var(--muted); font-size: 14px; }
+.signin-book .legal { font-size: 12px; color: var(--dim); }
+
+/* Tablets and short laptops: tighter dock. */
+@media (max-width: 1100px) {
+  .game .station { min-width: 0; }
+  .game .station span small { display: none; }
+  .v-caps { width: min(360px, 42vw); }
+}
+
+/* Phones: stations become a scrolling row at the bottom, the dock sits above it. */
+@media (max-width: 760px) {
+  .game #venue { top: 70px; left: 14px; }
+  .game .spend { display: none; }
+  .game .top-right .noisebox .toggle span:last-child { display: none; }
+  .game .signin-btn { height: 40px; padding: 0 12px; font-size: 14px; }
+  .game .pm-btn.more, .wrap:has(.floor) .pm-btn { width: 40px; height: 40px; }
+  .game .stations {
+    top: auto; left: 8px; right: 8px; bottom: max(8px, env(safe-area-inset-bottom)); max-height: none;
+    flex-direction: row; overflow-x: auto; overflow-y: hidden; transform: none; justify-content: flex-start;
+  }
+  .game .station { flex: none; width: 84px; flex-direction: column; text-align: center; padding: 6px 2px 8px; font-size: 12.5px; }
+  .game .station span small { display: block; font-size: 9.5px; }
+  .floor .camera { display: none; }
+  .voice { left: 8px; right: 8px; transform: none; bottom: calc(max(8px, env(safe-area-inset-bottom)) + 92px); justify-content: space-between; }
+  .voice .ptt-wrap { width: 96px; height: 96px; }
+  .voice .ptt { width: 74px; height: 74px; }
+  .voice .ptt .mascot { width: 56px; height: 56px; }
+  .v-caps { width: auto; flex: 1; max-height: 34dvh; margin-bottom: 8px; }
+  .game #notice, .game .floor-status { bottom: 230px; }
+  .game .toast { bottom: 236px; }
+  .ledger .map { height: 220px; }
+}
+
+.ledger .tgrid { align-items: start; grid-auto-rows: auto; }
+.signin-btn { white-space: nowrap; }
+@media (max-width: 760px) {
+  .wrap:has(.floor) .top { gap: 6px; }
+  .game .brand { max-width: 50vw; min-width: 0; }
+  .game .top-right { flex: none; gap: 6px; }
+  .game .noisebox { padding: 4px; border-radius: 14px; }
+  .game .noisebox .toggle { padding: 0 4px; }
+}
+@media (max-width: 380px) { .game .brand .sub { display: none; } }
+/* A station the voice agent just used glows for a moment. */
+.game .station.ping { animation: ping 1.3s ease-out 2; background: #fff; }
+@keyframes ping { 0% { box-shadow: inset 0 -3px 0 #e7b777, 0 0 0 0 #ffb74fcc; } 100% { box-shadow: inset 0 -3px 0 #e7b777, 0 0 0 14px #ffb74f00; } }
+/* Without 3D the reason shows near the top, clear of the voice dock. */
+.game .floor.flat .floor-status { top: 84px; bottom: auto; }
+
+/* Venue dropdowns (src/dropdown.ts): the books' own cream, border, radius and accent; never OS blue. */
+.ledger { --dd-accent: var(--sign, #0d6055); }
+.dd-native { position: absolute !important; width: 1px !important; height: 1px !important; opacity: 0; pointer-events: none; }
+.ledger .dd-btn {
+  display: inline-flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 132px; height: 38px;
+  padding: 0 12px 0 14px; background: var(--leaf, #fff9e9); color: var(--text); border: 1px solid var(--line2);
+  border-radius: var(--button, 9px); font: 600 14px var(--font); cursor: pointer; text-align: left;
+}
+.ledger .dd-btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; opacity: .7; transition: transform .15s; }
+.ledger .dd-btn[aria-expanded=true] svg { transform: rotate(180deg); }
+.ledger .dd-btn:hover:enabled { border-color: var(--dd-accent); }
+.ledger .dd-btn:disabled { opacity: .55; cursor: not-allowed; }
+.ledger .dd-btn:focus-visible, .ledger .dd-list:focus-visible { outline: 2px solid var(--dd-accent); outline-offset: 1px; box-shadow: none; }
+.ledger label .dd-btn { width: 100%; margin-top: 4px; }
+.dd-list {
+  position: absolute; z-index: 20; margin: 0; padding: 5px; list-style: none; max-height: 320px; overflow-y: auto;
+  background: var(--leaf, #fff9e9); color: var(--text); border: 1px solid var(--line2); border-radius: var(--tile, 10px);
+  box-shadow: 0 12px 28px #2b10082e, 0 2px 6px #2b100818; font: 14px var(--font); outline: none;
+}
+.dd-list:focus-visible { outline: 2px solid var(--dd-accent); }
+.dd-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 10px; border-radius: calc(var(--tile, 10px) - 3px); cursor: pointer; }
+.dd-list li + li { margin-top: 2px; }
+.dd-list .dd-text { display: grid; gap: 1px; }
+.dd-list b { font-weight: 650; }
+.dd-list small { color: var(--muted); font-size: 12px; line-height: 1.3; }
+.dd-list li.active { background: color-mix(in srgb, var(--dd-accent) 12%, transparent); }
+.dd-list li[aria-selected=true] b { color: var(--dd-accent); }
+.dd-list li svg { width: 18px; height: 18px; flex: none; fill: none; stroke: var(--dd-accent); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.dd-list li.off { opacity: .45; cursor: not-allowed; }
+/* Phones: a bottom sheet. */
+.dd-scrim { position: fixed; inset: 0; z-index: 19; background: #24100455; }
+.dd-list.sheet { position: fixed; left: 0; right: 0; bottom: 0; top: auto; max-height: 60dvh; border-radius: 18px 18px 0 0; padding: 10px 10px max(14px, env(safe-area-inset-bottom)); }
+.dd-list.sheet::before { content: ''; display: block; width: 40px; height: 4px; border-radius: 2px; background: var(--line2); margin: 0 auto 8px; }
+.dd-list.sheet li { padding: 12px; }
+.game .noisebox .nz { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.game .noisebox .nz path:first-child { fill: currentColor; }
+.ptt-label:empty { display: none; }

@@ -7,6 +7,7 @@ import http from 'node:http';
 import { createHmac, randomBytes } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
+import { brotliCompressSync, gzipSync, constants as Z } from 'node:zlib';
 import { WebSocketServer, WebSocket } from 'ws';
 
 const PORT = Number(process.env.PORT || 8080);
@@ -52,7 +53,7 @@ const API = {
   '/api/config': () => import('./api/config.js'),
   '/api/places': () => import('./api/places.js'),
 };
-const PAGES = { '/owner': '/owner.html', '/admin': '/admin.html', '/demo': '/demo.html', '/posts': '/posts.html', '/privacy': '/privacy.html' };
+const PAGES = { '/admin': '/admin.html', '/demo': '/demo.html', '/posts': '/posts.html', '/privacy': '/privacy.html' };
 
 const hits = new Map();
 const limited = (ip) => { const now = Date.now(); const r = (hits.get(ip) || []).filter((t) => now - t < 60_000); r.push(now); hits.set(ip, r); return r.length > 10; };
@@ -72,6 +73,8 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/api/usage' || url.pathname === '/usage') {
     return json(res, 200, { budget: BUDGET, spent: Math.round(meter.usd * 10000) / 10000, left: Math.round((BUDGET - meter.usd) * 100) / 100, tokens: meter.tokens, turns: meter.turns, since: meter.since, updated: meter.updated });
   }
+  // The owner dashboard is now the one page at /; old links (and invite links) keep working.
+  if (url.pathname === '/owner' || url.pathname === '/owner.html') { res.writeHead(301, { location: '/' + url.search + (url.hash || '') }); return res.end(); }
   const api = API[url.pathname];
   if (api) { try { return await (await api()).default(req, res); } catch (e) { console.error(url.pathname, e); return json(res, 500, { error: 'server error' }); } }
   // Pages with clean URLs, then static files; unknown paths fall back to index.html.
@@ -91,10 +94,27 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(206, { 'content-type': TYPES[ext] || 'application/octet-stream', 'content-range': `bytes ${start}-${end}/${body.length}`, 'accept-ranges': 'bytes', 'content-length': end - start + 1 });
     return res.end(req.method === 'HEAD' ? undefined : body.subarray(start, end + 1));
   }
-  res.writeHead(200, { 'accept-ranges': 'bytes', 'content-type': TYPES[ext] || 'application/octet-stream', 'cache-control': url.pathname.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache' });
+  // Hashed bundles are immutable; pictures change rarely; pages are always checked.
+  const cache = url.pathname.startsWith('/assets/') ? 'public, max-age=31536000, immutable'
+    : /\.(jpe?g|png|webp|m4a|mp4|svg)$/.test(file) ? 'public, max-age=86400, stale-while-revalidate=604800' : 'no-cache';
+  const headers = { 'accept-ranges': 'bytes', 'content-type': TYPES[ext] || 'application/octet-stream', 'cache-control': cache, vary: 'accept-encoding' };
+  const enc = COMPRESSIBLE.test(ext) && body.length > 1024 ? (/\bbr\b/.test(String(req.headers['accept-encoding'])) ? 'br' : /\bgzip\b/.test(String(req.headers['accept-encoding'])) ? 'gzip' : '') : '';
+  if (enc) { headers['content-encoding'] = enc; body = packed(file, body, enc); }
+  res.writeHead(200, headers);
   res.end(req.method === 'HEAD' ? undefined : body);
 });
 
+// Text files are compressed; hashed bundles once per process (the 3D bundle goes from ~600 KB to ~140 KB).
+const COMPRESSIBLE = /^\.(js|css|html|svg|json|txt|xml)$/;
+const packedCache = new Map();
+function packed(file, body, enc) {
+  const pack = () => enc === 'br' ? brotliCompressSync(body, { params: { [Z.BROTLI_PARAM_QUALITY]: 9 } }) : gzipSync(body, { level: 9 });
+  // Only hashed bundles are cached: their content never changes under the same name.
+  if (!file.includes(`${path.sep}assets${path.sep}`)) return pack();
+  const key = enc + file;
+  if (!packedCache.has(key)) packedCache.set(key, pack());
+  return packedCache.get(key);
+}
 const safeCode = (c) => (c === 1000 || (c >= 3000 && c <= 4999) ? c : 1000);
 const wss = new WebSocketServer({ noServer: true });
 server.on('upgrade', (req, socket, head) => {

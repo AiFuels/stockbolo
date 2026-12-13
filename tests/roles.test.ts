@@ -75,6 +75,12 @@ try {
   const item = data.items[0], order = data.orders.find((o: any) => o.status === 'pending');
   expect('staff reads data', data.status, 200);
   expect('staff records a stock count', (await call(S, 'count', { id: item.id, stock: 4 })).status, 200);
+  const dr = await call(S, 'draft', { supplier: 'sharma', lines: [{ name: 'Paneer', qty: 4, unit: 'kg', rate: 380 }] });
+  expect('staff drafts an order (voice)', dr.status, 200, dr.error);
+  expect('draft waits for approval', (await call(S, 'data')).orders.find((o: any) => o.id === dr.id)?.status === 'pending' ? 200 : 0, 200);
+  expect('draft needs a real supplier', (await call(S, 'draft', { supplier: 'nobody', lines: [{ name: 'Paneer', qty: 1 }] })).status, 404);
+  expect('draft needs a quantity', (await call(S, 'draft', { supplier: 'sharma', lines: [{ name: 'Paneer', qty: 0 }] })).status, 400);
+  expect('staff cannot approve their own draft', (await call(S, 'order', { id: dr.id, status: 'approved' })).status, 403);
   expect('staff cannot edit items', (await call(S, 'item', { id: item.id, name: 'x', stock: 1 })).status, 403);
   expect('staff cannot delete items', (await call(S, 'delItem', { id: item.id })).status, 403);
   expect('staff cannot approve orders', (await call(S, 'order', { id: order.id, status: 'approved' })).status, 403);
