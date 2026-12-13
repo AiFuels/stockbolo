@@ -1,9 +1,17 @@
 {
-  "rewrites": [
+  "redirects": [
     {
       "source": "/owner",
-      "destination": "/owner.html"
+      "destination": "/",
+      "permanent": true
     },
+    {
+      "source": "/owner.html",
+      "destination": "/",
+      "permanent": true
+    }
+  ],
+  "rewrites": [
     {
       "source": "/admin",
       "destination": "/admin.html"

@@ -1,7 +1,8 @@
 // Kitchen state: stock, suppliers, purchase orders. Kept in localStorage so every visitor gets
 // their own demo kitchen, and synced across tabs (kitchen tablet + manager phone) with BroadcastChannel.
 
-export type Item = { id: string; name: string; hi: string; unit: string; qty: number; reorder: number; par: number; aliases: string[] };
+// rid / supplier: set when the item comes from a signed-in café (Firestore document id, usual supplier).
+export type Item = { id: string; name: string; hi: string; unit: string; qty: number; reorder: number; par: number; aliases: string[]; rid?: string; supplier?: string };
 export type Delivery = { po?: string; date: string; onTime: boolean; mins: number };
 export type Supplier = { id: string; name: string; owner: string; phone: string; area: string; lat: number; lng: number; prices: Record<string, number>; outToday: string[]; history: Delivery[] };
 export type Line = { item: string; name: string; qty: number; unit: string; rate: number };
@@ -9,7 +10,7 @@ export type OrderStatus = 'pending' | 'approved' | 'placed' | 'delivered' | 'rej
 export type Order = {
   id: string; supplier: string; lines: Line[]; total: number; status: OrderStatus; createdAt: number;
   reason?: string; approvedBy?: string; approvedAt?: number; placedAt?: number; message?: string;
-  deliveredAt?: number; onTime?: boolean;
+  deliveredAt?: number; onTime?: boolean; rid?: string;
   received?: { item: string; name: string; ordered: number; got: number; unit: string }[];
 };
 export type LogEntry = { id: number; at: number; tool: string; args: any; ok: boolean; summary: string; by: 'agent' | 'manager' | 'system' };
@@ -30,7 +31,7 @@ export const etaMin = (s: { lat: number; lng: number }) => Math.round(20 + (dist
 const d = (daysAgo: number) => new Date(Date.now() - daysAgo * 864e5).toISOString().slice(0, 10);
 const hist = (pattern: string, base: number) => pattern.split('').map((c, i) => ({ date: d((pattern.length - i) * 6 - 2), onTime: c === '1', mins: base + ((i * 7) % 11) - 5 + (c === '1' ? 0 : 50) }));
 
-function seed(): State {
+export function seed(): State {
   const items: Item[] = [
     { id: 'paneer', name: 'Paneer', hi: 'पनीर', unit: 'kg', qty: 6, reorder: 3, par: 8, aliases: ['paneer', 'cottage cheese', 'पनीर'] },
     { id: 'doodh', name: 'Doodh (milk)', hi: 'दूध', unit: 'L', qty: 18, reorder: 10, par: 30, aliases: ['doodh', 'dudh', 'milk', 'दूध'] },
@@ -66,7 +67,13 @@ function seed(): State {
 let state: State = load();
 const listeners = new Set<(s: State) => void>();
 const chan = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('bhandar') : null;
-chan?.addEventListener('message', () => { state = load(); listeners.forEach((l) => l(state)); });
+chan?.addEventListener('message', () => { if (!persist) return; state = load(); listeners.forEach((l) => l(state)); });
+// Signed-in cafés: the state comes from Firestore (see cloud.ts) and is not saved over the demo kitchen.
+let persist = true;
+export function hydrate(next: State) { persist = false; state = next; listeners.forEach((l) => l(state)); }
+// Role rules for signed-in cafés: returns why a tool is refused, or null.
+let guard: (tool: string) => string | null = () => null;
+export const setGuard = (g: typeof guard) => { guard = g; };
 
 function load(): State {
   try { const raw = localStorage.getItem(KEY); if (raw) { const st = JSON.parse(raw); st.waste ??= []; return st; } } catch {}
@@ -74,13 +81,20 @@ function load(): State {
 }
 function commit() {
   state.version++;
-  localStorage.setItem(KEY, JSON.stringify(state));
-  chan?.postMessage(state.version);
+  if (persist) { localStorage.setItem(KEY, JSON.stringify(state)); chan?.postMessage(state.version); }
   listeners.forEach((l) => l(state));
 }
 export const getState = () => state;
 export const subscribe = (fn: (s: State) => void) => { listeners.add(fn); return () => listeners.delete(fn); };
 export function resetDemo() { state = seed(); commit(); }
+// A stock count typed on the Inventory book (same rules as a spoken one, logged as the person who counted).
+export function countItem(id: string, qty: number) {
+  const it = state.items.find((i) => i.id === id);
+  if (!it || !Number.isFinite(qty) || qty < 0) return;
+  const before = it.qty; it.qty = round(qty);
+  log('update_stock', { updates: [{ item: it.name, qty }] }, true, `${it.name.split(' (')[0]} ${before} → ${it.qty} ${it.unit} (counted)`, 'manager');
+  commit();
+}
 
 // ---------- helpers ----------
 const norm = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[^a-zऀ-ॿ ]/g, '').trim();
@@ -342,6 +356,16 @@ export const tools = {
     return { orders: res };
   },
 };
+
+// Every tool goes through the role guard first (signed-in cafés: staff can't approve, send or receive).
+for (const name of Object.keys(tools) as (keyof typeof tools)[]) {
+  const run = tools[name] as (...a: any[]) => any;
+  (tools as any)[name] = (...a: any[]) => {
+    const why = guard(name);
+    if (why) { log(name, a[0], false, why, a[1] || 'agent'); commit(); return { ok: false, error: why }; }
+    return run(...a);
+  };
+}
 
 export function orderText(o: Order, s: Supplier) {
   const first = s.owner.split(' ')[1] || s.owner;

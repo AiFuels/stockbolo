@@ -23,40 +23,69 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='9' fill='%23FFB23F'/><path d='M7 14h18l-2 10a3 3 0 0 1-3 2.5h-8A3 3 0 0 1 9 24z' fill='%23140F08'/><rect x='12' y='8' width='8' height='4' rx='2' fill='%23140F08'/></svg>" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Noto+Sans+Devanagari:wght@500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Noto+Sans+Devanagari:wght@500&display=swap" media="print" onload="this.media='all'" />
+  <link rel="preload" as="image" href="/cafe-still.webp" fetchpriority="high" />
   <link rel="stylesheet" href="/src/style.css" />
+  <link rel="stylesheet" href="/src/account.css" />
+  <link rel="stylesheet" href="/src/restaurant.css" />
+  <link rel="stylesheet" href="/src/ledger.css" />
+  <link rel="stylesheet" href="/src/onepage.css" />
 </head>
-<body>
-  <div class="app" id="app">
+<body class="acc game" data-venue="courtyard">
+  <div class="wrap">
     <header class="top">
       <div class="brand">
         <div class="mark"><svg viewBox="0 0 32 32"><path d="M6 13h20l-2.2 10.6A3.5 3.5 0 0 1 20.4 26.5h-8.8a3.5 3.5 0 0 1-3.4-2.9z"/><rect x="12" y="7" width="8" height="4" rx="2"/></svg></div>
-        <div>
-          <div class="name">StockBolo</div>
-          <div class="sub">Just say it. We’ll stock it. · Kesar Café</div>
-        </div>
+        <div><div class="name">StockBolo</div><div class="sub" id="subtitle">Kesar Café · demo kitchen</div></div>
       </div>
       <div class="top-right">
-        <div class="noisebox"><button class="toggle" id="noise" aria-pressed="false"><span class="sw"></span><span>Kitchen noise</span></button><input type="range" id="noiseVol" min="0" max="1" step="0.05" value="0.6" aria-label="Kitchen noise volume" title="Kitchen noise volume"></div>
-        <a class="ghost" id="signin" href="/owner" style="display:inline-flex;align-items:center;text-decoration:none">Sign in</a>
-        <button class="ghost" id="reset" title="Reset the demo kitchen">Reset</button>
+        <div class="noisebox"><button class="toggle" id="noise" aria-pressed="false" title="Kitchen noise: test the voice agent over a busy kitchen"><span class="sw"></span><span>Kitchen noise</span></button><input type="range" id="noiseVol" min="0" max="1" step="0.05" value="0.6" aria-label="Kitchen noise volume" title="Kitchen noise volume"></div>
+        <div id="who"><button class="signin-btn" id="signinBtn">Sign in</button></div>
       </div>
     </header>
+    <main id="main">
+      <div class="floor">
+        <img id="still" src="/cafe-still.webp" alt="" fetchpriority="high" decoding="async">
+        <canvas id="restaurant" tabindex="0" aria-label="Explore the café. Arrow keys rotate, plus and minus zoom, Home resets the camera."></canvas>
+        <div id="tip" hidden></div><div id="notice" role="status" hidden></div>
+        <div class="camera" role="group" aria-label="View controls" hidden></div>
+        <button id="venue" title="Themes" aria-haspopup="dialog" aria-controls="themes">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10 5 4h14l2 6M4 13v7h16v-7M9 20v-6h6v6M3 10a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0M9 10l1-6m5 6-1-6"/></svg>
+          <span>Courtyard</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+        </button>
+        <div id="guide" hidden>
+          <b>Explore your café</b>
+          <p>Pick an item on a shelf to check stock, the register to review orders, or the driver to receive a delivery.</p>
+          <p>Or just talk: tap the mascot and say your stock out loud.</p>
+          <p class="mouse-help">Drag to rotate. Shift-drag to move. Scroll to zoom.</p>
+          <p class="touch-help">Pinch to zoom. Pan with two fingers or swipe in portrait. Use the arrows to rotate.</p>
+        </div>
+        <dialog id="themes" aria-labelledby="theme-title"></dialog>
+        <a href="#orders" class="spend"></a>
+        <nav class="stations" aria-label="Restaurant stations"></nav>
+        <div class="floor-status" role="status" hidden></div>
 
-    <main class="grid">
-      <section class="panel stock">
-        <div class="panel-h"><h2>Stock</h2><div class="sh-right"><span class="hint" id="stockMeta"></span></div></div>
-        <div class="stock-cards" id="stockCards"></div>
-        
-      </section>
-
-      <div class="right">
-        <section class="panel chat">
-          <div class="vhead">
-            <div class="ptt-wrap">
-              <canvas id="wave"></canvas>
-              <button class="ptt" id="ptt" aria-label="Talk to StockBolo">
-                <svg class="mascot" viewBox="0 0 120 120" aria-hidden="true">
+        <section class="voice" aria-label="Voice assistant">
+          <div class="v-caps">
+            <div class="v-head"><div class="pill" id="status"><i></i><span>Offline</span></div><span class="hint" id="hint"></span>
+              <button class="endbtn" id="endBtn" hidden title="End the voice session and turn the mic off">End</button>
+              <button class="cap-toggle" id="capToggle" title="Show or hide the conversation" aria-label="Show or hide the conversation"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg></button></div>
+            <div class="transcript" id="transcript">
+              <div class="empty">
+                <p>Tap the mascot and say</p>
+                <ol class="tries">
+                  <li><span>Count</span><q>Paneer 2 kilo bacha, doodh khatam, tamatar 5 kilo</q></li>
+                  <li><span>Correct</span><q>Nahi, paneer 3 kilo</q></li>
+                  <li><span>Approve</span><q>Haan, Sharma ko bhej do</q></li>
+                </ol>
+              </div>
+            </div>
+            <form class="typebox" id="typeForm" autocomplete="off"><input id="typeIn" type="text" placeholder="Type instead…" aria-label="Type a message instead of speaking" /><button type="submit" aria-label="Send"><svg viewBox="0 0 24 24"><path d="M3 11.5 21 3l-8.5 18-2-7.5z"/></svg></button></form>
+          </div>
+          <div class="ptt-wrap">
+            <canvas id="wave"></canvas>
+            <button class="ptt" id="ptt" aria-label="Talk to StockBolo">
+              <svg class="mascot" viewBox="0 0 120 120" aria-hidden="true">
                   <ellipse class="m-shadow" cx="60" cy="108" rx="30" ry="5"/>
                   <rect class="m-lid" x="40" y="14" width="40" height="12" rx="6"/>
                   <rect class="m-knob" x="54" y="7" width="12" height="9" rx="4.5"/>
@@ -67,49 +96,15 @@
                   <ellipse class="m-cheek" cx="34" cy="74" rx="6" ry="3.5"/><ellipse class="m-cheek" cx="86" cy="74" rx="6" ry="3.5"/>
                   <ellipse class="m-mouth" id="mouth" cx="60" cy="80" rx="8" ry="3"/>
                 </svg>
-                <span class="ptt-label" id="pttLabel">Start</span>
-              </button>
-            </div>
-            <div class="vc-main">
-              <div class="vc-row"><h2>Conversation</h2><div class="pill" id="status"><i></i><span>Offline</span></div><button class="endbtn" id="endBtn" hidden title="End the voice session and turn the mic off">■ End</button></div>
-              <div class="hint" id="hint"></div>
-              <div class="keyhint">Always listening once started. Tap the mascot to mute.</div>
-            </div>
+              <span class="ptt-label" id="pttLabel">Tap to start</span>
+            </button>
           </div>
-          <div class="transcript" id="transcript">
-            <div class="empty">
-              <p>Things you can say</p>
-              <ol class="tries">
-                <li><span>Count</span><q>Paneer 2 kilo bacha, doodh khatam, tamatar 5 kilo</q></li>
-                <li><span>Correct</span><q>Nahi, paneer 3 kilo</q></li>
-                <li><span>Approve</span><q>Haan, Sharma ko bhej do</q></li>
-              </ol>
-            </div>
-          </div>
-          <form class="typebox" id="typeForm" autocomplete="off"><input id="typeIn" type="text" placeholder="Type instead…" aria-label="Type a message instead of speaking" /><button type="submit" aria-label="Send"><svg viewBox="0 0 24 24"><path d="M3 11.5 21 3l-8.5 18-2-7.5z"/></svg></button></form>
-        </section>
-
-        <section class="panel side">
-          <nav class="tabs" id="tabs">
-            <button data-tab="orders" class="on">Approvals <b id="pendingCount"></b></button>
-            <button data-tab="suppliers">Suppliers</button>
-            <button data-tab="tools">Actions</button>
-            <button data-tab="log">Activity</button>
-          </nav>
-          <div class="tab orders on" id="tab-orders"></div>
-          <div class="tab suppliers" id="tab-suppliers">
-            <div class="map" id="map"></div>
-            <div class="scorecard" id="scorecard"></div>
-            <div class="sup-list" id="supList"></div>
-          </div>
-          <div class="tab tools" id="tab-tools"></div>
-          <div class="tab log" id="tab-log"></div>
         </section>
       </div>
     </main>
-
     <div class="toast" id="toast"></div>
   </div>
-  <script type="module" src="/src/main.ts"></script>
+  <dialog id="signin" class="ledger signin-book" aria-labelledby="signinTitle"></dialog>
+  <script type="module" src="/src/app.ts"></script>
 </body>
 </html>
