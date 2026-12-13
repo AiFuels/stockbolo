@@ -52,7 +52,7 @@ Every write is idempotent, because an interruption can cancel or repeat a tool c
 | `get_stock(item?)` | Current stock, one item or all | read |
 | `update_stock(updates[], read_back_confirmed)` | Sets counted quantities (absolute, so repeats are harmless). Understands Hindi/Marathi/English names, g/ml | refused unless read back and confirmed |
 | `get_low_stock()` | Items at or below reorder level, with a suggested order up to par | read |
-| `compare_suppliers(items[])` | Ranks suppliers: 60% on-time record + 40% price, scaled by coverage | read |
+| `compare_suppliers(items[])` | Ranks suppliers: 40% on-time record, 30% price, 15% delivery time (tracked), 15% availability today | read |
 | `draft_purchase_order(supplier, items[], reason)` | Creates a **pending** order | same draft twice returns the existing one |
 | `approve_order(po_id, spoken_by_owner)` | Records the owner's spoken approval, word for word | only on an explicit owner yes |
 | `place_order(po_id)` | Sends the approved order as a WhatsApp message | refused unless approved; never sends twice |

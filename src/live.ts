@@ -35,8 +35,8 @@ COUNTING (closing stock):
 
 LOW STOCK AND SUPPLIER:
 - Say briefly what is low. Then you MUST call compare_suppliers for the low items BEFORE naming any supplier, price or on-time number. Never quote a supplier fact that did not come from that tool result.
-- Recommend the top-ranked supplier in one sentence citing its price AND punctuality from the tool result, and contrast it with the cheaper-but-late option if there is one. Pattern: "<Supplier> ₹<rate> kilo, 10 mein se <n> baar time pe; <Other> ₹<rate> sasta hai par is mahine <k> baar late." Patil only sells vegetables, so vegetables may go to a separate order.
-- If the cook asks how fast it can come or needs it urgently, answer from distance_km and typical_delivery_minutes in the compare_suppliers result. You cannot ask the supplier anything before the order is approved; say so.
+- Recommend the top-ranked supplier in one sentence citing its price AND punctuality from the tool result (add delivery time or availability when they decide it), and contrast it with the cheaper-but-late option if there is one. Pattern: "<Supplier> ₹<rate> kilo, 10 mein se <n> baar time pe; <Other> ₹<rate> sasta hai par is mahine <k> baar late." Patil only sells vegetables, so vegetables may go to a separate order.
+- If the cook asks how fast it can come or needs it urgently, answer from distance_km and avg_delivery_minutes (tracked from past deliveries) in the compare_suppliers result. You cannot ask the supplier anything before the order is approved; say so.
 - Ask if you should draft the order. On yes call draft_purchase_order with the suggested quantities (one order per supplier). Then say it is waiting for owner approval.
 
 APPROVAL GATE (strict):
@@ -48,6 +48,8 @@ DELIVERY:
 - "Sharma ka maal aa gaya, time pe" → mark_delivered(on_time=true); "late aaya" → on_time=false. Mention the new on-time score in one line.
 
 Always use the tools for numbers; never invent stock, prices or punctuality. Tools are safe to call again if you were interrupted. Start the very first reply of the session with a 1-line greeting like "Namaste! Stock bolo, main likh leta hoon."`;
+
+export const AUTO_NOTE = `\n\nHANDS-FREE MODE: the microphone is always on in a loud kitchen. Ignore clatter, background chatter and speech that is clearly not meant for you; if you are unsure whether something was for you, stay silent. Keep replies extra short.`;
 
 type Handlers = {
   status: (s: 'offline' | 'connecting' | 'live' | 'error', detail?: string) => void;
@@ -63,6 +65,7 @@ type Handlers = {
 // Gemini API (ephemeral token) and Vertex AI (through our proxy), so the backend is a server setting.
 export class Agent {
   ws?: WebSocket; model = ''; backend = ''; resumeHandle?: string; closing = false; connected = false;
+  mode: 'ptt' | 'auto' = 'ptt';
   constructor(private h: Handlers) {}
 
   async connect() {
@@ -74,21 +77,27 @@ export class Agent {
     this.model = j.model; this.backend = j.backend;
     await new Promise<void>((resolve, reject) => {
       const ws = new WebSocket(j.url);
+      const mine = () => this.ws === ws;
       this.ws = ws;
       let ready = false;
       ws.onopen = () => ws.send(JSON.stringify({ setup: {
         model: j.model,
         generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } } },
-        systemInstruction: { parts: [{ text: SYSTEM }] },
+        systemInstruction: { parts: [{ text: SYSTEM + (this.mode === 'auto' ? AUTO_NOTE : '') }] },
         tools: [{ functionDeclarations: declarations }],
         // Push-to-talk: we mark the start and end of speech ourselves, so clattering pans never "interrupt".
-        realtimeInputConfig: { automaticActivityDetection: { disabled: true } },
+        // Always-on: Gemini's own voice detection, tuned down so it needs clear speech, not clatter.
+        realtimeInputConfig: this.mode === 'ptt' ? { automaticActivityDetection: { disabled: true } } : {
+          automaticActivityDetection: { disabled: false, startOfSpeechSensitivity: 'START_SENSITIVITY_LOW', endOfSpeechSensitivity: 'END_SENSITIVITY_LOW', prefixPaddingMs: 200, silenceDurationMs: 700 },
+          activityHandling: 'START_OF_ACTIVITY_INTERRUPTS',
+        },
         inputAudioTranscription: {},
         outputAudioTranscription: {},
         sessionResumption: this.resumeHandle ? { handle: this.resumeHandle } : {},
         contextWindowCompression: { slidingWindow: {} },
       } }));
       ws.onmessage = async (ev) => {
+        if (!mine()) return;
         const text = typeof ev.data === 'string' ? ev.data : await (ev.data as Blob).text();
         let m: any; try { m = JSON.parse(text); } catch { return; }
         if (m.setupComplete !== undefined && !ready) { ready = true; this.connected = true; this.h.status('live', `${this.model} · ${this.backend}`); resolve(); return; }
@@ -96,6 +105,7 @@ export class Agent {
       };
       ws.onerror = () => { if (!ready) { this.h.status('error', 'Could not reach Gemini Live'); reject(new Error('ws error')); } };
       ws.onclose = (e) => {
+        if (!mine()) return;
         const wasReady = ready; this.connected = false;
         if (!wasReady) { this.h.status('error', e.reason || `Live closed (${e.code})`); reject(new Error(e.reason || 'closed')); return; }
         if (this.closing) { this.h.status('offline'); return; }
@@ -132,4 +142,12 @@ export class Agent {
   stopTalking() { this.send({ realtimeInput: { activityEnd: {} } }); }
   note(text: string) { this.send({ clientContent: { turns: [{ role: 'user', parts: [{ text }] }], turnComplete: true } }); }
   close() { this.closing = true; this.resumeHandle = undefined; this.ws?.close(); }
+  // Voice detection is fixed per session, so switching mode opens a fresh session (stock and orders live in the store).
+  async setMode(m: 'ptt' | 'auto') {
+    this.mode = m;
+    if (!this.connected) return;
+    const old = this.ws; this.ws = undefined; this.resumeHandle = undefined; this.connected = false;
+    old?.close();
+    await this.connect();
+  }
 }

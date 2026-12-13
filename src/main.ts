@@ -1,4 +1,4 @@
-import { getState, subscribe, resetDemo, tools, isLow, onTimeRate, lateThisMonth, fmt, distanceKm, etaMin, CAFE_POS, type State, type Order } from './store';
+import { getState, subscribe, resetDemo, tools, isLow, onTimeRate, lateThisMonth, fmt, distanceKm, etaMin, CAFE_POS, avgMins, scorecards, WEIGHTS, findItem, type Item, type State, type Order } from './store';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { Mic, Speaker, KitchenNoise } from './audio';
@@ -41,7 +41,8 @@ function setStatus(s: string, detail?: string) {
   el.querySelector('span')!.textContent = s === 'live' ? `Live · ${shortModel(detail)}` : s === 'connecting' ? (detail || 'Connecting…') : s === 'error' ? 'Error' : 'Offline';
   el.title = detail || '';
   if (s === 'error') { toast(detail || 'Connection error', 'bad'); setPtt('idle'); }
-  if (s === 'live') setPtt('ready');
+  if (s === 'live') applyMode();
+  if (s !== 'live') mic.live = false;
   if (s === 'offline') setPtt('idle');
 }
 const shortModel = (m?: string) => (m || '').replace(/^models\//, '').replace(/-preview(-\d\d-\d{4})?/, '').replace('gemini-live-', 'Gemini Live ').replace('-flash-native-audio', ' Flash').replace(/^gemini-(\d[\d.]*)-live/, 'Gemini $1 Live').replace(/^gemini-/, 'Gemini ');
@@ -57,11 +58,11 @@ const agent = new Agent({
   inText: (t) => say('cook', t),
   outText: (t) => say('agent', t),
   audio: (b) => {
-    if (waitingFirstAudio) { waitingFirstAudio = false; setLatency(Math.round(performance.now() - releasedAt)); }
+    if (waitingFirstAudio) { waitingFirstAudio = false; const ms = Math.round(performance.now() - releasedAt); if (ms > 0 && ms < 8000) setLatency(ms); }
     speaker?.play(b);
   },
-  interrupted: () => { speaker?.stop(); },
-  turnDone: () => { cur = null; },
+  interrupted: () => { speaker?.stop(); if (mode === 'auto') sysNote('↯ interrupted', 'cut'); },
+  turnDone: () => { cur = null; if (mode === 'auto') waitingFirstAudio = true; },
   toolEvent: (name, args, result) => {
     if (name === 'draft_purchase_order' && result?.ok) switchTab('orders');
     if (name === 'place_order' && result?.ok) switchTab('orders');
@@ -70,13 +71,24 @@ const agent = new Agent({
   },
 });
 
-// ---------------- push to talk ----------------
+// ---------------- talk modes: push-to-talk or always on ----------------
 const ptt = $('ptt'); const pttLabel = $('pttLabel'); const hint = $('hint');
-let talking = false;
-function setPtt(s: 'idle' | 'connecting' | 'ready' | 'talking') {
-  ptt.dataset.state = s;
-  pttLabel.textContent = { idle: 'Start shift', connecting: 'Connecting…', ready: 'Hold to talk', talking: 'Listening…' }[s];
-  hint.textContent = { idle: 'Tap to start the shift', connecting: 'Opening Gemini Live…', ready: 'Hold to talk · release to send', talking: 'Release when done' }[s];
+let talking = false, muted = false;
+let mode: 'ptt' | 'auto' = (localStorage.getItem('bhandar-mode') as any) || 'ptt';
+type PttState = 'idle' | 'connecting' | 'ready' | 'talking' | 'auto' | 'muted';
+function setPtt(st: 'idle' | 'connecting' | 'ready' | 'talking') {
+  const s2: PttState = st === 'ready' && mode === 'auto' ? (muted ? 'muted' : 'auto') : st;
+  ptt.dataset.state = s2;
+  pttLabel.textContent = { idle: 'Start shift', connecting: 'Connecting…', ready: 'Hold to talk', talking: 'Listening…', auto: 'Listening', muted: 'Muted' }[s2];
+  hint.textContent = { idle: 'Tap to start the shift', connecting: 'Opening Gemini Live…', ready: 'Hold to talk · release to send', talking: 'Release when done', auto: 'Always on · just talk · tap to mute', muted: 'Muted · tap to listen again' }[s2];
+  document.querySelector('.keyhint')!.innerHTML = mode === 'auto'
+    ? 'Hands-free: always listening. Gemini ignores clatter and waits for clear speech.'
+    : 'Hold the button, or hold <kbd>Space</kbd>. Speak in Hindi, Marathi or Hinglish.';
+}
+function applyMode() {
+  document.querySelectorAll('#modeSwitch button').forEach((b) => b.classList.toggle('on', (b as HTMLElement).dataset.mode === mode));
+  mic.live = agent.connected && mode === 'auto' && !muted;
+  setPtt(agent.connected ? 'ready' : 'idle');
 }
 async function startShift() {
   setPtt('connecting');
@@ -85,15 +97,26 @@ async function startShift() {
     speaker.ctx.resume();
     await mic.init();
     mic.onChunk = (b) => agent.audio(b);
+    agent.mode = mode;
     await agent.connect();
-    sysNote('Shift started · Gemini Live connected');
+    sysNote(`Shift started · Gemini Live connected · ${mode === 'auto' ? 'always on' : 'push-to-talk'}`);
+    applyMode();
   } catch (e: any) {
     setPtt('idle');
     if (String(e?.name) === 'NotAllowedError') toast('Microphone permission is needed', 'bad');
   }
 }
+$('modeSwitch').addEventListener('click', async (e) => {
+  const b = (e.target as HTMLElement).closest('button'); if (!b) return;
+  const m = b.dataset.mode as 'ptt' | 'auto'; if (m === mode) return;
+  mode = m; localStorage.setItem('bhandar-mode', m); muted = false; talking = false;
+  mic.live = false; speaker?.stop();
+  applyMode();
+  if (agent.connected) { setPtt('connecting'); await agent.setMode(m).catch(() => {}); sysNote(m === 'auto' ? 'Switched to always on' : 'Switched to push-to-talk'); applyMode(); }
+});
 function down() {
   if (!agent.connected) { if (ptt.dataset.state === 'idle') startShift(); return; }
+  if (mode === 'auto') { muted = !muted; mic.live = !muted; setPtt('ready'); return; }
   if (talking) return;
   talking = true;
   if (speaker?.speaking) { speaker.stop(); sysNote('↯ interrupted', 'cut'); }
@@ -109,11 +132,11 @@ function up() {
   setTimeout(() => { mic.live = false; agent.stopTalking(); releasedAt = performance.now(); waitingFirstAudio = true; }, 180); // keep the tail of the last word
   setPtt('ready');
 }
-ptt.addEventListener('pointerdown', (e) => { e.preventDefault(); ptt.setPointerCapture(e.pointerId); down(); });
+ptt.addEventListener('pointerdown', (e) => { e.preventDefault(); if (mode === 'ptt') ptt.setPointerCapture(e.pointerId); down(); });
 ptt.addEventListener('pointerup', up);
 ptt.addEventListener('pointercancel', up);
-window.addEventListener('keydown', (e) => { if (e.code === 'Space' && !e.repeat && !(e.target instanceof HTMLInputElement)) { e.preventDefault(); down(); } });
-window.addEventListener('keyup', (e) => { if (e.code === 'Space') { e.preventDefault(); up(); } });
+window.addEventListener('keydown', (e) => { if (e.code === 'Space' && mode === 'ptt' && !e.repeat && !(e.target instanceof HTMLInputElement)) { e.preventDefault(); down(); } });
+window.addEventListener('keyup', (e) => { if (e.code === 'Space' && mode === 'ptt') { e.preventDefault(); up(); } });
 
 // ---------------- waveform ----------------
 const cv = $<HTMLCanvasElement>('wave'); const g = cv.getContext('2d')!;
@@ -124,8 +147,10 @@ function draw() {
   if (cv.width !== r.width * dpr) { cv.width = r.width * dpr; cv.height = r.height * dpr; }
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, r.width, r.height);
   const cx = r.width / 2, cy = r.height / 2, base = Math.min(cx, cy) * 0.62;
-  const src = talking && mic.analyser ? (mic.analyser.getByteTimeDomainData(micBuf), micBuf) : speaker?.speaking ? (speaker.analyser.getByteTimeDomainData(spkBuf), spkBuf) : null;
-  const color = talking ? '224,138,0' : '18,160,102';
+  const micOn = (talking || (mode === 'auto' && mic.live && !speaker?.speaking)) && !!mic.analyser;
+  const src = micOn && mic.analyser ? (mic.analyser.getByteTimeDomainData(micBuf), micBuf) : speaker?.speaking ? (speaker.analyser.getByteTimeDomainData(spkBuf), spkBuf) : null;
+  const color = micOn ? '224,138,0' : '18,160,102';
+  if (micOn && mode === 'auto' && src) { let pk = 0; for (let k = 0; k < src.length; k += 8) pk = Math.max(pk, Math.abs(src[k] - 128)); if (pk > 14) releasedAt = performance.now(); }
   const n = smooth.length;
   for (let i = 0; i < n; i++) {
     let v = 0;
@@ -215,7 +240,7 @@ function renderMap(s: State) {
     L.marker([CAFE_POS.lat, CAFE_POS.lng], { icon: pinIcon('cafe', '☕') }).addTo(map).bindTooltip('Kesar Café (you)', { direction: 'top', offset: [0, -28] });
     for (const sp of s.suppliers) {
       L.polyline([[CAFE_POS.lat, CAFE_POS.lng], [sp.lat, sp.lng]], { color: '#1f1a13', weight: 2, opacity: .35, dashArray: '4 6' }).addTo(map)
-        .bindTooltip(`${distanceKm(sp)} km · ~${etaMin(sp)} min`, { permanent: true, direction: 'center', className: 'dist' });
+        .bindTooltip(`${distanceKm(sp)} km · ~${avgMins(sp)} min`, { permanent: true, direction: 'center', className: 'dist' });
     }
     map.fitBounds(L.latLngBounds([[CAFE_POS.lat, CAFE_POS.lng], ...s.suppliers.map((x) => [x.lat, x.lng] as [number, number])]).pad(0.18));
   }
@@ -227,7 +252,31 @@ function renderMap(s: State) {
   }
 }
 
+function renderScorecard(s: State) {
+  const lastCmp = s.log.find((l) => l.tool === 'compare_suppliers');
+  let its = (lastCmp?.args?.items || []).map((x: string) => findItem(x)).filter(Boolean) as Item[];
+  let label = 'last comparison';
+  if (!its.length) { its = s.items.filter(isLow); label = 'items low now'; }
+  if (!its.length) { its = s.items; label = 'all items'; }
+  const cards = scorecards(its);
+  const sup = [...cards].sort((a, b) => a.s.name.localeCompare(b.s.name));
+  type Row = [string, string, (c: typeof cards[number]) => number, (c: typeof cards[number]) => string];
+  const rows: Row[] = [
+    ['On time', `${WEIGHTS.onTime * 100}%`, (c) => c.rate, (c) => `${Math.round(c.rate * 10)}/10${c.late ? ` <em>${c.late} late</em>` : ''}`],
+    ['Price', `${WEIGHTS.price * 100}%`, (c) => c.price, (c) => c.available.length ? (c.price > 0.999 ? 'cheapest' : `+${Math.round((1 / c.price - 1) * 100)}%`) : '—'],
+    ['Delivery time', `${WEIGHTS.speed * 100}%`, (c) => c.speed, (c) => `${c.avgMins} min <span class="sub">${c.km} km</span>`],
+    ['Available today', `${WEIGHTS.availability * 100}%`, (c) => c.availability, (c) => `${c.available.length}/${its.length}`],
+  ];
+  const best = (f: Row[2]) => Math.max(...cards.map(f));
+  $('scorecard').innerHTML = `<div class="sc-h"><b>Supplier scorecard</b><span>for ${esc(label)}: ${esc(its.slice(0, 4).map((i) => i.name.split(' (')[0]).join(', '))}${its.length > 4 ? ` +${its.length - 4}` : ''}</span></div>
+    <table><thead><tr><th></th>${sup.map((c) => `<th class="${c === cards[0] ? 'win' : ''}">${esc(c.s.name.split(' ')[0])}${c === cards[0] ? '<i>pick</i>' : ''}</th>`).join('')}</tr></thead><tbody>
+    ${rows.map(([n, w, f, txt]) => `<tr><td>${n}<small>${w}</small></td>${sup.map((c) => `<td class="${f(c) >= best(f) - 1e-9 ? 'best' : ''}"><div class="cell">${txt(c)}</div><div class="bar"><span style="width:${Math.round(f(c) * 100)}%"></span></div></td>`).join('')}</tr>`).join('')}
+    <tr class="total"><td>Score</td>${sup.map((c) => `<td class="${c === cards[0] ? 'best' : ''}"><b>${c.score}</b></td>`).join('')}</tr>
+    </tbody></table>`;
+}
+
 function renderSuppliers(s: State) {
+  renderScorecard(s);
   const ranked = [...s.suppliers].sort((a, b) => onTimeRate(b) - onTimeRate(a));
   $('supList').innerHTML = ranked.map((sp) => {
     const r = onTimeRate(sp); const last = sp.history.slice(-10);
@@ -236,7 +285,7 @@ function renderSuppliers(s: State) {
       <header><div><h3>${esc(sp.name)}</h3><small>${esc(sp.owner)} · ${esc(sp.area)}</small></div>
       <div class="ring" style="--p:${r * 100}"><b>${Math.round(r * 10)}<small>/10</small></b></div></header>
       <div class="dots">${last.map((h) => `<i class="${h.onTime ? 'ok' : 'bad'}" title="${h.date}${h.po ? ' · ' + h.po : ''}: ${h.onTime ? 'on time' : 'late'}"></i>`).join('')}<span>last 10 deliveries</span></div>
-      <div class="facts"><span class="km">${distanceKm(sp)} km · ~${etaMin(sp)} min</span><span class="${lateThisMonth(sp) ? 'bad' : 'ok'}">${lateThisMonth(sp)} late this month</span>${sample}</div>
+      <div class="facts"><span class="km">${distanceKm(sp)} km · avg ${avgMins(sp)} min</span>${sp.outToday.length ? `<span class="bad">Out today: ${sp.outToday.map((x) => getState().items.find((i) => i.id === x)?.name.split(' (')[0]).join(', ')}</span>` : ''}<span class="${lateThisMonth(sp) ? 'bad' : 'ok'}">${lateThisMonth(sp)} late this month</span>${sample}</div>
     </article>`;
   }).join('');
   if ($('tab-suppliers').classList.contains('on')) { renderMap(s); map?.invalidateSize(); }
@@ -249,7 +298,31 @@ function renderLog(s: State) {
   lastLogId = s.log[0]?.id || 0;
 }
 
-function render(s: State) { renderStock(s); renderOrders(s); renderSuppliers(s); renderLog(s); }
+const TOOLS: [string, string, string, 'read' | 'write' | 'gate', string][] = [
+  ['get_stock', '📦', 'Read stock for any item, in Hindi, Marathi or English names', 'read', 'Read only'],
+  ['update_stock', '✍️', 'Save the counted stock', 'write', 'Only after read-back + “haan” · repeat-safe'],
+  ['get_low_stock', '⚠️', 'Find what is at or below reorder level', 'read', 'Read only'],
+  ['compare_suppliers', '⚖️', 'Rank suppliers on punctuality, price, delivery time and availability', 'read', 'Read only'],
+  ['draft_purchase_order', '📝', 'Draft an order for one supplier', 'write', 'Stays pending · no duplicates'],
+  ['approve_order', '✅', 'Record the owner’s spoken approval', 'gate', 'Only on the owner’s clear yes · exact words kept'],
+  ['place_order', '💬', 'Send the order to the supplier on WhatsApp', 'gate', 'Refused unless approved · never sends twice'],
+  ['mark_delivered', '🚚', 'Record a delivery as on time or late', 'write', 'Updates punctuality, delivery time and stock'],
+  ['list_orders', '📋', 'Recent orders and their status', 'read', 'Read only'],
+];
+const lastCounts: Record<string, number> = {};
+function renderTools(s: State) {
+  const counts: Record<string, number> = {}, blocked: Record<string, number> = {}, last: Record<string, number> = {};
+  for (const l of s.log) { if (l.by !== 'agent') continue; counts[l.tool] = (counts[l.tool] || 0) + 1; if (!l.ok) blocked[l.tool] = (blocked[l.tool] || 0) + 1; last[l.tool] = Math.max(last[l.tool] || 0, l.at); }
+  const total = Object.values(counts).reduce((a, b) => a + b, 0);
+  $('tab-tools').innerHTML = `<p class="lead"><b>${TOOLS.length} tools</b> Gemini can call by itself · <b>${total}</b> calls this shift. Writes need a read-back; sending needs the owner.</p>
+    <div class="tgrid">${TOOLS.map(([n, ic, what, kind, guard]) => `<div class="tool ${kind} ${(counts[n] || 0) > (lastCounts[n] ?? (counts[n] || 0)) ? 'hit' : ''}">
+      <div class="t-top"><span class="t-ic">${ic}</span><span class="t-kind">${kind === 'read' ? 'Read' : kind === 'write' ? 'Write' : 'Approval gate'}</span><b class="t-n">${counts[n] || 0}<small>×</small></b></div>
+      <code>${n}</code><p>${what}</p><small class="t-guard">${guard}</small>
+      ${last[n] ? `<small class="t-last">last ${time(last[n])}${blocked[n] ? ` · <em>${blocked[n]} refused</em>` : ''}</small>` : ''}</div>`).join('')}</div>`;
+  for (const [n] of TOOLS) lastCounts[n] = counts[n] || 0;
+}
+
+function render(s: State) { renderStock(s); renderOrders(s); renderSuppliers(s); renderTools(s); renderLog(s); }
 subscribe(render);
 render(getState());
 
@@ -293,5 +366,5 @@ function toast(msg: string, kind = '') {
   const t = $('toast'); t.textContent = msg; t.className = `toast show ${kind}`;
   clearTimeout(toastT); toastT = window.setTimeout(() => t.classList.remove('show'), 3200);
 }
-setPtt('idle');
+applyMode();
 (window as any).bhandar = { tools, getState, agent };

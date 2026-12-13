@@ -2,8 +2,8 @@
 // their own demo kitchen, and synced across tabs (kitchen tablet + manager phone) with BroadcastChannel.
 
 export type Item = { id: string; name: string; hi: string; unit: string; qty: number; reorder: number; par: number; aliases: string[] };
-export type Delivery = { po?: string; date: string; onTime: boolean };
-export type Supplier = { id: string; name: string; owner: string; phone: string; area: string; lat: number; lng: number; prices: Record<string, number>; history: Delivery[] };
+export type Delivery = { po?: string; date: string; onTime: boolean; mins: number };
+export type Supplier = { id: string; name: string; owner: string; phone: string; area: string; lat: number; lng: number; prices: Record<string, number>; outToday: string[]; history: Delivery[] };
 export type Line = { item: string; name: string; qty: number; unit: string; rate: number };
 export type OrderStatus = 'pending' | 'approved' | 'placed' | 'delivered' | 'rejected';
 export type Order = {
@@ -14,7 +14,7 @@ export type Order = {
 export type LogEntry = { id: number; at: number; tool: string; args: any; ok: boolean; summary: string; by: 'agent' | 'manager' | 'system' };
 export type State = { items: Item[]; suppliers: Supplier[]; orders: Order[]; log: LogEntry[]; seq: number; logSeq: number; version: number };
 
-const KEY = 'bhandar-state-v4';
+const KEY = 'bhandar-state-v5';
 const CAFE = 'Kesar Café, Koregaon Park';
 export const CAFE_POS = { lat: 18.5362, lng: 73.8940, name: 'Kesar Café' };
 // road distance ≈ 1.35 × straight line; city delivery ≈ 20 km/h + 20 min loading
@@ -26,7 +26,7 @@ export const distanceKm = (s: { lat: number; lng: number }) => {
 export const etaMin = (s: { lat: number; lng: number }) => Math.round(20 + (distanceKm(s) / 20) * 60);
 
 const d = (daysAgo: number) => new Date(Date.now() - daysAgo * 864e5).toISOString().slice(0, 10);
-const hist = (pattern: string) => pattern.split('').map((c, i) => ({ date: d((pattern.length - i) * 6 - 2), onTime: c === '1' }));
+const hist = (pattern: string, base: number) => pattern.split('').map((c, i) => ({ date: d((pattern.length - i) * 6 - 2), onTime: c === '1', mins: base + ((i * 7) % 11) - 5 + (c === '1' ? 0 : 50) }));
 
 function seed(): State {
   const items: Item[] = [
@@ -50,13 +50,13 @@ function seed(): State {
   const suppliers: Supplier[] = [
     { id: 'sharma', name: 'Sharma Dairy & Provisions', owner: 'Rajesh Sharma', phone: '+91 98220 41xxx', area: 'Camp, Pune', lat: 18.5146, lng: 73.8782,
       prices: { ghee: 620, paneer: 340, doodh: 58, dahi: 90, butter: 520, cream: 210, atta: 42, maida: 40, chawal: 88, cheeni: 46, tel: 165, tamatar: 34, pyaaz: 32, aloo: 28, adrak: 140, mirchi: 80 },
-      history: hist('1101111111') },
+      outToday: [], history: hist('1101111111', 30) },
     { id: 'gupta', name: 'Gupta Wholesale Mart', owner: 'Anil Gupta', phone: '+91 98500 77xxx', area: 'Market Yard, Pune', lat: 18.4867, lng: 73.8636,
       prices: { ghee: 590, paneer: 320, doodh: 55, dahi: 84, butter: 495, cream: 199, atta: 39, maida: 37, chawal: 82, cheeni: 43, tel: 158, tamatar: 30, pyaaz: 28, aloo: 25, adrak: 120, mirchi: 70 },
-      history: hist('1101101100') },
+      outToday: ['ghee', 'cream'], history: hist('1101101100', 44) },
     { id: 'patil', name: 'Patil Fresh Mandi', owner: 'Sunita Patil', phone: '+91 97640 12xxx', area: 'Hadapsar Mandi, Pune', lat: 18.5018, lng: 73.9260,
       prices: { tamatar: 28, pyaaz: 27, aloo: 24, adrak: 110, mirchi: 60 },
-      history: hist('1011111111') },
+      outToday: [], history: hist('1011111111', 38) },
   ];
   return { items, suppliers, orders: [], log: [], seq: 1000, logSeq: 0, version: 0 };
 }
@@ -95,6 +95,26 @@ export const findOrder = (q: any) => { const n = String(q ?? '').replace(/\D/g, 
 export const onTimeRate = (s: Supplier) => { const last = s.history.slice(-10); return last.filter((h) => h.onTime).length / Math.max(1, last.length); };
 export const lateThisMonth = (s: Supplier) => s.history.filter((h) => !h.onTime && Date.now() - Date.parse(h.date) < 28 * 864e5).length;
 export const isLow = (i: Item) => i.qty <= i.reorder;
+export const avgMins = (s: Supplier) => { const last = s.history.slice(-10); return Math.round(last.reduce((a, h) => a + (h.mins || 0), 0) / Math.max(1, last.length)); };
+export const WEIGHTS = { onTime: 0.4, price: 0.3, speed: 0.15, availability: 0.15 };
+export const WEIGHTS_TEXT = 'score = 40% on-time record + 30% price + 15% delivery speed + 15% availability today, scaled by the share of items they can supply';
+// One scorecard per supplier for a set of items: every criterion is 0..1, higher is better.
+export function scorecards(its: Item[]) {
+  const can = (s: Supplier, i: Item) => s.prices[i.id] != null && !s.outToday.includes(i.id);
+  const cheapest = (i: Item) => Math.min(...state.suppliers.filter((x) => can(x, i)).map((x) => x.prices[i.id]));
+  const fastest = Math.min(...state.suppliers.map(avgMins));
+  return state.suppliers.map((s) => {
+    const available = its.filter((i) => can(s, i));
+    const missing = its.filter((i) => !can(s, i));
+    const rate = onTimeRate(s), mins = avgMins(s);
+    const price = available.length ? available.reduce((a, i) => a + cheapest(i) / s.prices[i.id], 0) / available.length : 0;
+    const speed = fastest / Math.max(1, mins);
+    const availability = its.length ? available.length / its.length : 0;
+    const score = Math.round((WEIGHTS.onTime * rate + WEIGHTS.price * price + WEIGHTS.speed * speed + WEIGHTS.availability * availability) * availability * 100);
+    const cost = available.reduce((a, i) => a + s.prices[i.id] * Math.max(1, i.par - i.qty), 0);
+    return { s, score, rate, price, speed, availability, available, missing, cost, avgMins: mins, km: distanceKm(s), late: lateThisMonth(s) };
+  }).sort((a, b) => b.score - a.score);
+}
 const fmt = (n: number) => '₹' + Math.round(n).toLocaleString('en-IN');
 const round = (n: number) => Math.round(n * 100) / 100;
 
@@ -145,28 +165,18 @@ export const tools = {
 
   compare_suppliers(args: { items: string[] }) {
     const its = (args?.items || []).map(findItem).filter(Boolean) as Item[];
-    const rows = state.suppliers.map((s) => {
-      const covered = its.filter((i) => s.prices[i.id] != null);
-      const cost = covered.reduce((a, i) => a + s.prices[i.id] * Math.max(0, i.par - i.qty), 0);
-      return { s, covered, cost };
-    });
-    const best = (id: string) => Math.min(...state.suppliers.filter((x) => x.prices[id] != null).map((x) => x.prices[id]));
-    const out = rows.map(({ s, covered, cost }) => {
-      const rate = onTimeRate(s);
-      const coverage = its.length ? covered.length / its.length : 0;
-      // price score: how close this supplier is to the cheapest rate, averaged over the items it stocks (1 = cheapest everywhere)
-      const priceScore = covered.length ? covered.reduce((a, i) => a + best(i.id) / s.prices[i.id], 0) / covered.length : 0;
-      const score = Math.round((0.6 * rate + 0.4 * priceScore) * coverage * 100);
-      return {
-        supplier: s.id, name: s.name, covers_all: covered.length === its.length,
-        missing: its.filter((i) => !covered.includes(i)).map((i) => i.name),
-        rates: Object.fromEntries(covered.map((i) => [i.name, `₹${s.prices[i.id]}/${i.unit}`])),
-        estimated_total: fmt(cost), distance_km: distanceKm(s), typical_delivery_minutes: etaMin(s), on_time: `${Math.round(rate * 10)} of last 10`, late_this_month: lateThisMonth(s), score,
-      };
-    }).sort((a, b) => b.score - a.score);
+    const out = scorecards(its).map((c) => ({
+      supplier: c.s.id, name: c.s.name, score: c.score, covers_all: c.missing.length === 0,
+      missing_or_out_today: c.missing.map((i) => i.name),
+      rates: Object.fromEntries(c.available.map((i) => [i.name, `₹${c.s.prices[i.id]}/${i.unit}`])),
+      estimated_total: fmt(c.cost), price_vs_cheapest: `${Math.round(c.price * 100)}%`,
+      availability: `${c.available.length} of ${its.length} items available today`,
+      avg_delivery_minutes: c.avgMins, distance_km: c.km,
+      on_time: `${Math.round(c.rate * 10)} of last 10`, late_this_month: c.late,
+    }));
     log('compare_suppliers', args, true, out.length ? `Best: ${out[0].name.split(' ')[0]} (score ${out[0].score})` : 'No items');
     commit();
-    return { ranking: out, recommended: out[0]?.supplier, rule: 'score = 60% on-time record + 40% price, scaled by how many items they stock' };
+    return { ranking: out, recommended: out[0]?.supplier, rule: WEIGHTS_TEXT };
   },
 
   draft_purchase_order(args: { supplier: string; items: { item: string; qty: number }[]; reason?: string }) {
@@ -233,7 +243,7 @@ export const tools = {
     if (o.status !== 'placed') { log('mark_delivered', args, false, `${o.id} was never sent`, by); commit(); return { ok: false, error: `Order is ${o.status}, not placed.` }; }
     const before = onTimeRate(s);
     o.status = 'delivered'; o.deliveredAt = Date.now(); o.onTime = !!args.on_time;
-    s.history.push({ po: o.id, date: new Date().toISOString().slice(0, 10), onTime: !!args.on_time });
+    s.history.push({ po: o.id, date: new Date().toISOString().slice(0, 10), onTime: !!args.on_time, mins: Math.round(avgMins(s) + (args.on_time ? -2 : 55)) });
     for (const l of o.lines) { const it = state.items.find((i) => i.id === l.item); if (it) it.qty = round(it.qty + l.qty); }
     log('mark_delivered', args, true, `${o.id} ${args.on_time ? 'on time ✓' : 'LATE ✗'} · ${s.name.split(' ')[0]} ${Math.round(before * 10)}/10 → ${Math.round(onTimeRate(s) * 10)}/10 · stock added`, by);
     commit();

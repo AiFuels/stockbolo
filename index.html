@@ -31,7 +31,8 @@
 
     <main class="grid">
       <section class="panel voice">
-        <div class="panel-h"><h2>Counter</h2><span class="hint" id="hint">Tap to start the shift</span></div>
+        <div class="panel-h"><h2>Counter</h2><div class="seg" id="modeSwitch"><button data-mode="ptt" class="on">Hold to talk</button><button data-mode="auto">Always on</button></div></div>
+        <div class="hint center" id="hint">Tap to start the shift</div>
         <div class="ptt-wrap">
           <canvas id="wave"></canvas>
           <button class="ptt" id="ptt" aria-label="Hold to talk">
@@ -60,14 +61,16 @@
         <nav class="tabs" id="tabs">
           <button data-tab="orders" class="on">Approvals <b id="pendingCount"></b></button>
           <button data-tab="suppliers">Suppliers</button>
-          <button data-tab="log">Action log</button>
+          <button data-tab="tools">Tools</button>
+          <button data-tab="log">Log</button>
         </nav>
         <div class="tab orders on" id="tab-orders"></div>
         <div class="tab suppliers" id="tab-suppliers">
-          <p class="lead">Punctuality decides the order: recommendation score is 60% on-time record, 40% price. Distances are by road from the café.</p>
           <div class="map" id="map"></div>
+          <div class="scorecard" id="scorecard"></div>
           <div class="sup-list" id="supList"></div>
         </div>
+        <div class="tab tools" id="tab-tools"></div>
         <div class="tab log" id="tab-log"></div>
       </section>
     </main>
