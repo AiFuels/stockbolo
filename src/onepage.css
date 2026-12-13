@@ -41,41 +41,7 @@ body.live3d #still { opacity: 0; pointer-events: none; }
 .game .station:where(#station-team) svg { background: #5b3a8a; }
 .game .spend { top: 92px; right: 24px; left: auto; bottom: auto; }
 
-/* Voice dock: mascot and captions, bottom centre. */
-.voice {
-  position: absolute; z-index: 2; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); transform: translateX(-50%);
-  display: flex; align-items: flex-end; gap: 10px; pointer-events: none;
-}
-.voice > * { pointer-events: auto; }
-.voice .ptt-wrap { width: 128px; height: 128px; margin: 0; flex: none; }
-.voice .ptt { width: 96px; height: 96px; background: #fff6e3; border: 3px solid #efbe78; box-shadow: 0 5px 0 #45200f, 0 10px 26px #2b100870; }
-.voice .ptt .mascot { width: 74px; height: 74px; }
-.voice .ptt-label {
-  position: absolute; bottom: -14px; left: 50%; transform: translateX(-50%); white-space: nowrap;
-  background: #392114; color: #fff6df; font: 700 11px var(--font); padding: 3px 9px; border-radius: 99px; border: 1.5px solid #efbe78;
-}
-.v-caps {
-  order: 2; width: min(430px, 38vw); max-height: min(300px, 40dvh); display: flex; flex-direction: column;
-  background: #fff6e3f2; border: 2px solid #efbe78; border-radius: 20px; box-shadow: 0 4px 0 #45200f, 0 8px 22px #2b100860;
-  overflow: hidden; margin-bottom: 14px; backdrop-filter: blur(6px);
-}
-.v-head { display: flex; align-items: center; gap: 8px; padding: 8px 10px 4px 12px; }
-.v-head .pill { height: 26px; font-size: 12px; padding: 0 10px; background: #fff; }
-.v-head .hint { flex: 1; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.v-head .endbtn { height: 26px; padding: 0 10px; border-radius: 99px; background: #b53519; color: #fff; font: 700 12px var(--font); }
-.cap-toggle { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; color: var(--muted); }
-.cap-toggle svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
-.cap-toggle:hover { background: #f0dfc4; }
-.voice .transcript { border-top: 0; padding: 4px 12px 8px; min-height: 60px; }
-.voice .transcript .empty p { font: 700 12px var(--font); color: var(--muted); margin-bottom: 4px; }
-.voice .tries { padding: 0; list-style: none; display: grid; gap: 4px; }
-.voice .tries li { display: flex; gap: 8px; font-size: 12.5px; }
-.voice .tries span { font-weight: 700; color: #167059; width: 56px; flex: none; }
-.voice .typebox { border-top: 1px solid #dec49e; }
-.voice .typebox input { background: #fff; }
-body.caps-off .v-caps .transcript, body.caps-off .v-caps .typebox { display: none; }
-body.caps-off .v-caps { width: auto; }
-body.caps-off .v-head .hint { display: none; }
+/* Voice dock: see the end of this file. */
 
 /* Notice and toast clear the dock. */
 .game #notice, .game .floor-status { bottom: 168px; }
@@ -94,7 +60,6 @@ body.caps-off .v-head .hint { display: none; }
 @media (max-width: 1100px) {
   .game .station { min-width: 0; }
   .game .station span small { display: none; }
-  .v-caps { width: min(360px, 42vw); }
 }
 
 /* Phones: stations become a scrolling row at the bottom, the dock sits above it. */
@@ -111,11 +76,6 @@ body.caps-off .v-head .hint { display: none; }
   .game .station { flex: none; width: 84px; flex-direction: column; text-align: center; padding: 6px 2px 8px; font-size: 12.5px; }
   .game .station span small { display: block; font-size: 9.5px; }
   .floor .camera { display: none; }
-  .voice { left: 8px; right: 8px; transform: none; bottom: calc(max(8px, env(safe-area-inset-bottom)) + 92px); justify-content: space-between; }
-  .voice .ptt-wrap { width: 96px; height: 96px; }
-  .voice .ptt { width: 74px; height: 74px; }
-  .voice .ptt .mascot { width: 56px; height: 56px; }
-  .v-caps { width: auto; flex: 1; max-height: 34dvh; margin-bottom: 8px; }
   .game #notice, .game .floor-status { bottom: 230px; }
   .game .toast { bottom: 236px; }
   .ledger .map { height: 220px; }
@@ -174,3 +134,108 @@ body.caps-off .v-head .hint { display: none; }
 .game .noisebox .nz { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .game .noisebox .nz path:first-child { fill: currentColor; }
 .ptt-label:empty { display: none; }
+
+/* ---------- Voice dock: only the mascot, in a corner, dressed like the venue ---------- */
+/* Per-venue look (same family as the books and dropdowns). */
+.voice {
+  --dk-face: #fff6e3; --dk-ring: #efbe78; --dk-edge: #45200f; --dk-accent: #0d6055; --dk-round: 50%;
+  --dk-paper: #fff4d9; --dk-line: #dcaa63; --dk-radius: 18px; --dk-text: #3a1d0e; --dk-font: var(--font);
+}
+[data-venue=roastery] .voice { --dk-face: #fff; --dk-ring: #191c21; --dk-edge: #11151a; --dk-accent: #193fb8; --dk-round: 10px; --dk-paper: #fff; --dk-line: #a8acae; --dk-radius: 4px; --dk-text: #11151a; }
+[data-venue=lounge] .voice { --dk-face: #fbf6ea; --dk-ring: #d6b26a; --dk-edge: #03231b; --dk-accent: #103a30; --dk-paper: #fbf6ea; --dk-line: #d6c5a4; --dk-radius: 26px; --dk-text: #12241d; }
+[data-venue=bazaar] .voice { --dk-face: #fffbdf; --dk-ring: #ffc842; --dk-edge: #492017; --dk-accent: #ad281c; --dk-round: 22px; --dk-paper: #fffbdf; --dk-line: #bd813d; --dk-radius: 10px; --dk-text: #3b1a10; }
+
+.voice { position: absolute; z-index: 3; left: 0; top: 0; pointer-events: none; touch-action: none; }
+.voice.snapping { transition: left .32s cubic-bezier(.2,.8,.2,1), top .32s cubic-bezier(.2,.8,.2,1); }
+.voice.dragging { cursor: grabbing; }
+.voice.dragging .ptt { transform: scale(1.06); }
+.voice > * { pointer-events: auto; }
+.voice .ptt-wrap { position: relative; width: 128px; height: 128px; margin: 0; display: grid; place-items: center; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+.voice #wave { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.voice .ptt {
+  width: 96px; height: 96px; border-radius: var(--dk-round); background: var(--dk-face); border: 3px solid var(--dk-ring);
+  box-shadow: 0 5px 0 var(--dk-edge), 0 10px 26px #2b100870; transition: transform .2s, box-shadow .2s; -webkit-touch-callout: none;
+}
+.voice .ptt:focus-visible { outline: 2px solid var(--dk-accent); outline-offset: 4px; }
+.voice .ptt .mascot { width: 74px; height: 74px; margin: 0; }
+.voice .ptt-label {
+  position: absolute; bottom: -12px; left: 50%; transform: translateX(-50%); white-space: nowrap;
+  background: var(--dk-edge); color: #fff6df; font: 700 11px var(--dk-font); padding: 3px 9px; border-radius: 99px; border: 1.5px solid var(--dk-ring);
+}
+.voice .ptt-label:empty { display: none; }
+/* The old states drew coloured discs; the mascot's mood does that job now. */
+.voice .ptt[data-state] { background: var(--dk-face); color: inherit; filter: none; transform: none; }
+.voice .ptt[data-state]::before { display: none; }
+
+/* Moods. */
+.voice .ptt[data-mood=idle] .mascot { animation: dk-breathe 3.2s ease-in-out infinite; }
+.voice .ptt[data-mood=idle] { box-shadow: 0 5px 0 var(--dk-edge), 0 10px 26px #2b100870, 0 0 0 0 color-mix(in srgb, var(--dk-accent) 40%, transparent); animation: dk-call 2.6s ease-out infinite; }
+.voice .ptt[data-mood=connecting] .mascot { animation: hop .5s ease-in-out infinite alternate; }
+.voice .ptt[data-mood=listening] { box-shadow: 0 5px 0 var(--dk-edge), 0 0 0 5px color-mix(in srgb, var(--dk-accent) 30%, transparent), 0 10px 26px #2b100870; }
+.voice .ptt[data-mood=listening] .mascot { animation: dk-lean 2.4s ease-in-out infinite; }
+.voice .ptt[data-mood=listening] .m-eyes { animation: blink 4.5s infinite; transform: scale(1.1); }
+.voice .ptt[data-mood=thinking] .m-eyes { animation: dk-ponder 1.4s ease-in-out infinite; }
+.voice .ptt[data-mood=thinking] .mascot { animation: dk-tilt 1.4s ease-in-out infinite; }
+.voice .ptt[data-mood=thinking]::after {
+  content: ''; position: absolute; top: -6px; right: -4px; width: 26px; height: 12px; border-radius: 8px; background: var(--dk-paper); border: 1.5px solid var(--dk-line);
+  background-image: radial-gradient(circle 2.4px at 7px 50%, var(--dk-accent) 97%, #0000), radial-gradient(circle 2.4px at 13px 50%, var(--dk-accent) 97%, #0000), radial-gradient(circle 2.4px at 19px 50%, var(--dk-accent) 97%, #0000);
+  animation: dk-dots 1s steps(3) infinite;
+}
+.voice .ptt[data-mood=talking] .mascot { animation: dk-bob .34s ease-in-out infinite alternate; }
+.voice .ptt[data-mood=talking] .m-eyes { animation: none; transform: scale(1.12); }
+.voice .ptt[data-mood=muted] .m-eyes { animation: none; transform: scaleY(.12); }
+@keyframes dk-breathe { 50% { transform: translateY(-2px) scale(1.02); } }
+@keyframes dk-call { 0% { box-shadow: 0 5px 0 var(--dk-edge), 0 10px 26px #2b100870, 0 0 0 0 color-mix(in srgb, var(--dk-accent) 45%, transparent); } 70%, 100% { box-shadow: 0 5px 0 var(--dk-edge), 0 10px 26px #2b100870, 0 0 0 14px transparent; } }
+@keyframes dk-lean { 50% { transform: rotate(-4deg) translateY(-1px); } }
+@keyframes dk-tilt { 50% { transform: rotate(6deg); } }
+@keyframes dk-ponder { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(3px, -4px); } }
+@keyframes dk-bob { to { transform: translateY(-3px) scale(1.03); } }
+@keyframes dk-dots { from { background-size: 0 0, 0 0, 0 0; } }
+@media (prefers-reduced-motion: reduce) { .voice .ptt, .voice .ptt *, .voice .ptt::after { animation: none !important; } }
+
+/* Keyboard button: a small badge on the mascot's shoulder. */
+.voice .v-kbd {
+  position: absolute; bottom: 10px; width: 34px; height: 34px; display: grid; place-items: center; padding: 0;
+  border-radius: 50%; background: var(--dk-paper); color: var(--dk-text);
+  border: 2px solid var(--dk-ring); box-shadow: 0 2px 0 var(--dk-edge); cursor: pointer;
+}
+[data-venue=roastery] .voice .v-kbd { border-radius: 4px; }
+.voice[data-corner$=r] .v-kbd { left: -6px; }
+.voice[data-corner$=l] .v-kbd { right: -6px; }
+.voice .v-kbd svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.voice .v-kbd:hover, .voice .v-kbd[aria-expanded=true] { background: var(--dk-accent); color: #fff; }
+.voice .v-kbd:focus-visible { outline: 2px solid var(--dk-accent); outline-offset: 2px; }
+
+/* Text box: opens towards the middle of the screen from whichever corner the dock is in. */
+.voice .v-type {
+  position: absolute; width: min(340px, calc(100vw - 24px)); padding: 10px; display: grid; gap: 8px;
+  background: var(--dk-paper); color: var(--dk-text); border: 2px solid var(--dk-ring); border-radius: var(--dk-radius);
+  box-shadow: 0 4px 0 var(--dk-edge), 0 14px 30px #2b10084d; font: 14px var(--dk-font);
+}
+.voice .v-type[hidden] { display: none; }
+.voice[data-corner$=r] .v-type { right: 0; }
+.voice[data-corner$=l] .v-type { left: 0; }
+.voice[data-corner^=b] .v-type { bottom: 132px; } .voice[data-corner^=t] .v-type { top: 132px; }
+.voice .v-reply { margin: 0; max-height: 9em; overflow-y: auto; line-height: 1.4; }
+.voice .v-reply:empty { display: none; }
+.voice .v-row { display: flex; gap: 8px; }
+.voice .v-row input {
+  flex: 1; min-width: 0; height: 40px; padding: 0 12px; background: #fff; color: var(--dk-text); font: 15px var(--dk-font);
+  border: 1px solid var(--dk-line); border-radius: calc(var(--dk-radius) * .6);
+}
+.voice .v-row input:focus-visible { outline: 2px solid var(--dk-accent); outline-offset: 1px; border-color: transparent; }
+.voice .v-row button { width: 40px; height: 40px; display: grid; place-items: center; padding: 0; border: 0; border-radius: calc(var(--dk-radius) * .6); background: var(--dk-accent); color: #fff; cursor: pointer; }
+.voice .v-row button svg { width: 18px; height: 18px; fill: currentColor; }
+.voice .v-row button:focus-visible { outline: 2px solid var(--dk-accent); outline-offset: 2px; }
+.v-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (max-width: 760px) {
+  .voice .ptt-wrap { width: 100px; height: 100px; }
+  .voice .ptt { width: 76px; height: 76px; }
+  .voice .ptt .mascot { width: 58px; height: 58px; }
+  .voice .v-kbd { width: 32px; height: 32px; bottom: 4px; }
+  .voice[data-corner^=b] .v-type { bottom: 104px; } .voice[data-corner^=t] .v-type { top: 104px; }
+}
+/* Activity: what was said, alongside the actions. */
+.le.said .le-n { color: var(--muted); }
+.le.said.agent .le-n { color: var(--sign, #0d6055); }

@@ -1,7 +1,10 @@
-// The voice dock floating over the café: mascot mic, captions, typing, kitchen noise.
+// The voice dock floating over the café: just the mascot. Tap it to start or stop talking; it listens,
+// thinks and talks with its face. Right-click, long-press or the keyboard button opens a text box.
 // Same Gemini Live loop as before (always listening, echo gate, barge-in, iPhone audio unlock).
 import { Mic, Speaker, KitchenNoise } from './audio';
 import { Agent } from './live';
+import { said, breakLine } from './convo';
+import { initDock } from './dock';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -16,41 +19,25 @@ const mic = new Mic();
 let speaker: Speaker | undefined;
 export const noise = new KitchenNoise();
 
-// ---------------- transcript ----------------
-const tEl = $('transcript');
-let cur: { who: 'cook' | 'agent'; el: HTMLElement } | null = null;
+// ---------------- what was said (kept for the Activity book; the dock shows no captions) ----------------
+const replyEl = $('vReply');
 function say(who: 'cook' | 'agent', text: string) {
-  tEl.querySelector('.empty')?.remove();
-  if (!cur || cur.who !== who) {
-    const el = document.createElement('div');
-    el.className = `msg ${who}`;
-    el.innerHTML = `<span class="who">${who === 'cook' ? 'Cook' : 'StockBolo'}</span><p></p>`;
-    tEl.appendChild(el);
-    cur = { who, el };
-  }
-  const p = cur.el.querySelector('p')!;
-  p.textContent = (p.textContent + text).replace(/\s+/g, ' ').replace(/^\s/, '');
-  tEl.scrollTop = tEl.scrollHeight;
+  said(who === 'cook' ? 'you' : 'agent', text);
+  if (who === 'agent') { if (replyFresh) { replyEl.textContent = ''; replyFresh = false; } replyEl.textContent = (replyEl.textContent + text).replace(/\s+/g, ' ').trimStart(); }
 }
-function sysNote(text: string, kind = '') {
-  tEl.querySelector('.empty')?.remove();
-  const el = document.createElement('div'); el.className = `sys ${kind}`; el.textContent = text; tEl.appendChild(el);
-  cur = null; tEl.scrollTop = tEl.scrollHeight;
-}
+let replyFresh = true;
+function sysNote(_text: string, _kind = '') { breakLine(); }
 
 // ---------------- status + latency ----------------
 let releasedAt = 0, waitingFirstAudio = false;
-let agentStarted = () => {};
 function setStatus(s: string, detail?: string) {
-  if (s === 'live') agentStarted();
-  const el = $('status'); el.className = `pill ${s}`;
-  el.querySelector('span')!.textContent = s === 'live' ? `Live · ${shortModel(detail)}` : s === 'connecting' ? (detail || 'Connecting…') : s === 'error' ? 'Error' : 'Offline';
-  el.title = detail || '';
+  const el = $('status'); el.className = `v-sr ${s}`;
+  el.querySelector('span')!.textContent = s === 'live' ? `StockBolo is listening (${shortModel(detail)})` : s === 'connecting' ? (detail || 'Connecting…') : s === 'error' ? 'Voice error' : 'Voice off';
+  ptt.setAttribute('aria-pressed', String(s === 'live'));
   if (s === 'error') { toast(detail || 'Connection error', 'bad'); setPtt('idle'); }
   if (s === 'live') applyMode();
   if (s !== 'live') mic.live = false;
   if (s === 'offline') setPtt('idle');
-  $('endBtn').hidden = !(s === 'live' || s === 'connecting');
 }
 const shortModel = (m?: string) => (m || '').replace(/^models\//, '').replace(/-preview(-\d\d-\d{4})?/, '').replace('gemini-live-', 'Gemini Live ').replace('-flash-native-audio', ' Flash').replace(/^gemini-(\d[\d.]*)-live/, 'Gemini $1 Live').replace(/^gemini-/, 'Gemini ');
 function setLatency(ms: number) { console.debug('first word after', ms, 'ms'); }
@@ -58,14 +45,16 @@ function setLatency(ms: number) { console.debug('first word after', ms, 'ms'); }
 // ---------------- agent ----------------
 export const agent = new Agent({
   status: setStatus,
-  inText: (t) => say('cook', t),
+  inText: (t) => { say('cook', t); thinking = true; },
   outText: (t) => say('agent', t),
   audio: (b) => {
+    thinking = false;
     if (waitingFirstAudio) { waitingFirstAudio = false; const ms = Math.round(performance.now() - releasedAt); if (ms > 0 && ms < 8000) setLatency(ms); }
     speaker?.play(b);
   },
   interrupted: () => { speaker?.stop(); if (mode === 'auto') sysNote('Interrupted', 'cut'); },
-  turnDone: () => { cur = null; if (mode === 'auto') waitingFirstAudio = true; },
+  turnDone: () => { breakLine(); replyFresh = true; if (!pendingTools) thinking = false; if (mode === 'auto') waitingFirstAudio = true; },
+  toolStart: () => { thinking = true; pendingTools++; setTimeout(() => { pendingTools = Math.max(0, pendingTools - 1); }, 4000); },
   toolEvent: (name, args, result) => {
     if (name === 'place_order' && !result?.ok) toast(result?.error || 'Order blocked: needs the owner\'s approval', 'bad');
     voiceHooks.tool(name, args, result);
@@ -73,7 +62,8 @@ export const agent = new Agent({
 });
 
 // ---------------- talk modes: push-to-talk or always on ----------------
-const ptt = $('ptt'); const pttLabel = $('pttLabel'); const hint = $('hint');
+const ptt = $('ptt'); const pttLabel = $('pttLabel');
+let thinking = false, pendingTools = 0;
 let talking = false, muted = false, gatedUntil = 0;
 const BARGE_IN = 0.3;
 const SILENCE = btoa(String.fromCharCode(...new Uint8Array(3200))); // 100 ms of 16 kHz silence keeps the voice detector's clock running
@@ -82,8 +72,7 @@ type PttState = 'idle' | 'connecting' | 'ready' | 'talking' | 'auto' | 'muted';
 function setPtt(st: 'idle' | 'connecting' | 'ready' | 'talking') {
   const s2: PttState = st === 'ready' && mode === 'auto' ? (muted ? 'muted' : 'auto') : st;
   ptt.dataset.state = s2;
-  pttLabel.textContent = { idle: '', connecting: 'Connecting…', ready: 'Listening', talking: 'Listening…', auto: 'Listening', muted: 'Muted' }[s2];
-  hint.textContent = { idle: '', connecting: 'Opening Gemini Live…', ready: 'Just talk', talking: 'Just talk', auto: 'Listening · just talk', muted: 'Muted · tap the mascot to listen' }[s2];
+  pttLabel.textContent = { idle: '', connecting: 'Connecting…', ready: '', talking: '', auto: '', muted: 'Muted' }[s2];
 }
 function applyMode() {
   mic.live = agent.connected && mode === 'auto' && !muted;
@@ -123,13 +112,23 @@ async function openSession() {
     if (String(e?.name) === 'NotAllowedError') toast('Microphone permission is needed', 'bad');
   }
 }
+/** Tap the mascot: start a voice session, or end the one that is running. */
+function toggleVoice() {
+  if (starting) return;
+  if (!agent.connected) { startSession(); return; }
+  endSession();
+}
+function endSession() {
+  agent.close(); mic.stop(); speaker?.stop(); muted = false; thinking = false; breakLine();
+  setStatus('offline'); setPtt('idle');
+}
 function down() {
   if (!agent.connected) { if (ptt.dataset.state === 'idle') startSession(); return; }
   if (mode === 'auto') { muted = !muted; mic.live = !muted; setPtt('ready'); return; }
   if (talking) return;
   talking = true;
   if (speaker?.speaking) { speaker.stop(); sysNote('Interrupted', 'cut'); }
-  cur = null;
+  breakLine();
   mic.ctx?.resume();
   agent.startTalking();
   mic.live = true;
@@ -141,11 +140,17 @@ function up() {
   setTimeout(() => { mic.live = false; agent.stopTalking(); releasedAt = performance.now(); waitingFirstAudio = true; }, 180); // keep the tail of the last word
   setPtt('ready');
 }
-ptt.addEventListener('pointerdown', (e) => { e.preventDefault(); if (mode === 'ptt') ptt.setPointerCapture(e.pointerId); down(); });
-ptt.addEventListener('pointerup', up);
-ptt.addEventListener('pointercancel', up);
-window.addEventListener('keydown', (e) => { if (e.code === 'Space' && mode === 'ptt' && !e.repeat && !(e.target instanceof HTMLInputElement)) { e.preventDefault(); down(); } });
-window.addEventListener('keyup', (e) => { if (e.code === 'Space' && mode === 'ptt') { e.preventDefault(); up(); } });
+void down; void up;
+// The dock owns dragging, long-press and right-click; a plain tap or Enter/Space reaches here.
+const typeForm = $('typeForm') as HTMLFormElement, typeIn = $('typeIn') as HTMLInputElement, kbd = $('kbdBtn');
+function setTyping(open: boolean) {
+  typeForm.hidden = !open; kbd.setAttribute('aria-expanded', String(open));
+  document.body.classList.toggle('typing', open);
+  if (open) { replyFresh = true; replyEl.textContent = ''; typeIn.focus(); } else if (document.activeElement === typeIn) ptt.focus();
+}
+initDock({ onTap: toggleVoice, onType: () => setTyping(typeForm.hidden === true) });
+kbd.addEventListener('click', () => setTyping(typeForm.hidden === true));
+typeIn.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setTyping(false); } });
 
 // ---------------- waveform ----------------
 const cv = $<HTMLCanvasElement>('wave'); const g = cv.getContext('2d')!;
@@ -174,6 +179,9 @@ function draw() {
   let lv = 0; if (speaker?.speaking) { speaker.analyser.getByteTimeDomainData(spkBuf); for (let k = 0; k < spkBuf.length; k += 4) lv = Math.max(lv, Math.abs(spkBuf[k] - 128) / 128); }
   mouthLv = mouthLv * 0.6 + Math.min(1, lv * 3) * 0.4;
   mouthEl.setAttribute('ry', String(3 + mouthLv * 9)); mouthEl.setAttribute('rx', String(8 + mouthLv * 2));
+  // The mascot's face says what is happening: idle, connecting, listening, thinking or talking.
+  const mood = starting || ptt.dataset.state === 'connecting' ? 'connecting' : !agent.connected ? 'idle' : speaker?.speaking ? 'talking' : thinking ? 'thinking' : muted ? 'muted' : 'listening';
+  if (ptt.dataset.mood !== mood) ptt.dataset.mood = mood;
   requestAnimationFrame(draw);
 }
 const mouthEl = document.getElementById('mouth')!; let mouthLv = 0;
@@ -188,27 +196,15 @@ $('noise').addEventListener('click', () => {
   b.setAttribute('aria-pressed', String(on)); on ? noise.start() : noise.stop();
   document.body.classList.toggle('noisy', on);
 });
-// End: close the Live session, release the mic and stop playback. Tapping the mascot starts a new one.
-$('endBtn').addEventListener('click', () => {
-  agent.close(); mic.stop(); speaker?.stop(); muted = false; cur = null;
-  setStatus('offline'); setPtt('idle'); sysNote('Session ended · mic off');
-});
 // Typed turns go into the same Live session; replies are still spoken.
 async function sendText(text: string) {
   text = text.trim(); if (!text) return;
   if (!agent.connected) { await startSession(); if (!agent.connected) return; }
-  speaker?.stop(); cur = null; say('cook', text); cur = null;
+  speaker?.stop(); breakLine(); say('cook', text); breakLine(); thinking = true; replyFresh = true;
   releasedAt = performance.now(); waitingFirstAudio = true;
   agent.note(text);
 }
 $('typeForm').addEventListener('submit', (e) => {
   e.preventDefault(); const inp = $('typeIn') as HTMLInputElement; const t = inp.value; inp.value = ''; sendText(t);
 });
-// Captions fold away to just the mic; they open again on the next words.
-$('capToggle').addEventListener('click', () => document.body.classList.toggle('caps-off'));
-// On phones the captions start folded so the café shows; they open when a conversation starts.
-const phone = matchMedia('(max-width: 760px)');
-if (phone.matches) document.body.classList.add('caps-off');
-let opened = false;
-agentStarted = () => { if (phone.matches && !opened) { opened = true; document.body.classList.remove('caps-off'); } };
 applyMode();

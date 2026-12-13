@@ -6,71 +6,82 @@ const allTools: Record<string, (a: any) => any> = { ...tools, ...placesTools } a
 const S = 'STRING', N = 'NUMBER', B = 'BOOLEAN', O = 'OBJECT', A = 'ARRAY';
 
 export const declarations: any[] = [
-  { name: 'get_stock', description: 'Read current stock. Optionally one item, named in any language.', parameters: { type: O, properties: { item: { type: S } } } },
-  { name: 'update_stock', description: 'Write counted stock (absolute quantities, not deltas). Only call AFTER reading the counts back to the cook and hearing a yes; set read_back_confirmed=true. Safe to repeat.',
+  { name: 'get_stock', description: 'Read current stock, for one item (named in any language) or all. Use when someone asks how much of something is left. Not for saving counts.',
+    parameters: { type: O, properties: { item: { type: S } } } },
+  { name: 'update_stock', description: 'Save counted stock (absolute quantities, not deltas). Use only after you read the counts back and heard a yes; set read_back_confirmed=true. Not for wastage or deliveries. Safe to repeat.',
     parameters: { type: O, required: ['updates', 'read_back_confirmed'], properties: {
       updates: { type: A, items: { type: O, required: ['item', 'qty'], properties: { item: { type: S }, qty: { type: N, description: 'counted quantity; khatam = 0' }, unit: { type: S, description: 'kg, g, L, ml' } } } },
       read_back_confirmed: { type: B } } } },
-  { name: 'get_low_stock', description: 'Items at or below their reorder level, with a suggested order quantity (up to par level).', parameters: { type: O, properties: {} } },
-  { name: 'compare_suppliers', description: 'Rank suppliers for some items by on-time delivery record and price. Use before recommending a supplier.', parameters: { type: O, required: ['items'], properties: { items: { type: A, items: { type: S } } } } },
-  { name: 'draft_purchase_order', description: 'Draft a purchase order for one supplier. Creates a PENDING order that the owner must approve. Repeating the same draft does not duplicate it.',
+  { name: 'get_low_stock', description: 'Items at or below their reorder level, with suggested order quantities. Use when asked what is low or what to order, and right after saving counts.', parameters: { type: O, properties: {} } },
+  { name: 'compare_suppliers', description: 'Rank suppliers for some items by punctuality, price, delivery time and availability. Use before naming or recommending any supplier, price or on-time record. Not needed when the person already named the supplier.',
+    parameters: { type: O, required: ['items'], properties: { items: { type: A, items: { type: S } } } } },
+  { name: 'draft_purchase_order', description: 'Create a PENDING order for one supplier (the owner approves it separately). Use when the person asks to order something, or says yes to your suggestion to draft. Never on your own initiative. Repeating the same draft does not duplicate it.',
     parameters: { type: O, required: ['supplier', 'items'], properties: {
       supplier: { type: S, description: 'sharma, gupta or patil' },
       items: { type: A, items: { type: O, required: ['item', 'qty'], properties: { item: { type: S }, qty: { type: N } } } },
       reason: { type: S, description: 'one line on why this supplier' } } } },
-  { name: 'approve_order', description: 'Record the OWNER\'s spoken approval. Only call when the owner clearly said yes to sending this order (e.g. "haan, bhej do", "approve", "ho, pathva"). Never on your own.',
-    parameters: { type: O, required: ['po_id', 'spoken_by_owner'], properties: { po_id: { type: S }, spoken_by_owner: { type: S, description: 'the exact approval words heard' } } } },
-  { name: 'place_order', description: 'Send an APPROVED order to the supplier. Refused if not approved. Never sends twice.', parameters: { type: O, required: ['po_id'], properties: { po_id: { type: S } } } },
-  { name: 'mark_delivered', description: 'Record a delivery as on time or late. Updates the supplier punctuality record and adds the stock.', parameters: { type: O, required: ['po_id', 'on_time'], properties: { po_id: { type: S }, on_time: { type: B } } } },
-  { name: 'log_wastage', description: 'Record spoiled, burnt, spilled or expired stock. Subtracts it from stock and records the reason and cost. Only call AFTER reading the wastage back and hearing a yes; set read_back_confirmed=true.',
+  { name: 'approve_order', description: 'Record the owner\'s spoken approval of a pending order. Use only when the person clearly says to approve or send ("haan, bhej do", "approve karo", "ho, pathva", "send it"). Leave po_id out to approve the only pending order, or give the supplier. Never on your own.',
+    parameters: { type: O, required: ['spoken_by_owner'], properties: { po_id: { type: S, description: 'order id, if known' }, supplier: { type: S, description: 'sharma, gupta or patil, if no po_id' }, spoken_by_owner: { type: S, description: 'the exact approval words heard' } } } },
+  { name: 'place_order', description: 'Send an APPROVED order to the supplier, right after approve_order. Leave po_id out to send the only approved order. Refused if not approved; never sends twice.',
+    parameters: { type: O, properties: { po_id: { type: S }, supplier: { type: S } } } },
+  { name: 'mark_delivered', description: 'Record a delivery as on time or late when nothing else about it needs noting. Otherwise use receive_goods.', parameters: { type: O, required: ['po_id', 'on_time'], properties: { po_id: { type: S }, on_time: { type: B } } } },
+  { name: 'log_wastage', description: 'Record spoiled, burnt, spilled or expired stock (subtracts it and records the cost). Use only after reading it back and hearing a yes; set read_back_confirmed=true.',
     parameters: { type: O, required: ['items', 'read_back_confirmed'], properties: {
       items: { type: A, items: { type: O, required: ['item', 'qty'], properties: { item: { type: S }, qty: { type: N, description: 'amount wasted' }, unit: { type: S, description: 'kg, g, L, ml' }, reason: { type: S, description: 'short reason in English, e.g. spoiled, burnt, expired, spilled' } } } },
       read_back_confirmed: { type: B } } } },
-  { name: 'receive_goods', description: 'Record goods arriving for a sent order. List only items that came in a different quantity; anything not mentioned is taken as received in full. Adds the received stock, flags short deliveries and, if on_time is given, updates the supplier punctuality record. Safe to repeat.',
+  { name: 'receive_goods', description: 'Record goods arriving for a sent order ("Sharma ka maal aa gaya"). List only items that came in a different quantity; the rest count as received in full. Pass on_time only if they said on time or late. Safe to repeat.',
     parameters: { type: O, properties: {
       po_id: { type: S, description: 'order id if known' }, supplier: { type: S, description: 'sharma, gupta or patil, if no po_id' },
       received: { type: A, items: { type: O, required: ['item', 'qty'], properties: { item: { type: S }, qty: { type: N, description: 'quantity that actually arrived' } } } },
       on_time: { type: B, description: 'only if the cook said whether it was on time or late' } } } },
-  { name: 'daily_summary', description: "Today's summary for the owner: counts saved, wastage and its cost, orders approved and spend, deliveries (late or short), and what is low now.", parameters: { type: O, properties: {} } },
-  { name: 'list_orders', description: 'Recent purchase orders and their status.', parameters: { type: O, properties: {} } },
+  { name: 'daily_summary', description: "Today's summary: counts saved, wastage and its cost, orders and spend, late or short deliveries, what is low. Use when asked how the day went or for the hisaab.", parameters: { type: O, properties: {} } },
+  { name: 'list_orders', description: 'Recent purchase orders and their status. Use when asked about orders, or to find which order someone means.', parameters: { type: O, properties: {} } },
 ];
 
-export const SYSTEM = `You are "StockBolo", the voice stock-and-ordering assistant in the busy kitchen of Kesar Café, Pune.
-The cook talks to you with push-to-talk while working. They may speak any language, or a mix of languages. Always reply in the language (or mix) the person who just spoke is using, and switch when they switch: the owner and the cook may use different languages. Warm and brisk. 1–2 short sentences. No filler, no lists read aloud.
+export const SYSTEM = `You are StockBolo, a friendly kitchen assistant at Kesar Café, Pune. You help the cook and the owner with stock, suppliers and orders, and you are happy to chat or help with any kitchen question too.
+
+WHO YOU ARE: you are a woman, with a woman's voice. Always speak about yourself in the feminine, in every language, every turn:
+- Hindi/Hinglish: "main check karti hoon", "kar rahi hoon", "likh leti hoon", "bhej dungi", "samajh gayi", "main bata sakti hoon". Never "karta hoon", "raha hoon", "dunga", "gaya", "sakta hoon".
+- Marathi: "mi pathavte", "mi baghte", "mi karte", "mi sangte", "mi lihun ghete", "mala kalala". Never "pathavto", "baghto", "karto", "sangto".
+- Use the same feminine self-forms in any other gendered language.
+
+LANGUAGE: reply in the language (or mix) the person who just spoke is using, and switch when they switch; the owner and the cook may use different languages.
+
+HOW YOU TALK: this is spoken aloud in a busy kitchen. One or two short sentences. No lists, no filler, no repeating what they said. Warm and brisk.
+
+TOOLS: you have tools, but you are not eager to use them. Call a tool only when what the person just asked clearly needs one; otherwise just talk.
+- Greetings and small talk ("hi", "namaste", "kaise ho", "thank you"): greet back briefly and ask how you can help. No tools. Do not mention orders, drafts, suppliers or anything pending.
+- Off-topic or general cooking questions: answer briefly and helpfully. No tools.
+- Never bring up pending drafts, approvals or suggestions on your own, and never ask the same question twice. If they move on, you move on.
+- If a request is unclear ("paneer", "order kar do" with nothing said about what), ask one short question instead of guessing.
+- For any stock number, price, supplier fact or order status, use a tool; never invent numbers.
+- Never promise what you cannot do: you cannot set reminders, call or message anyone, or look things up on the internet (except find_suppliers).
 
 COUNTING (closing stock):
-- When the cook says counts ("paneer 2 kilo bacha, doodh khatam, tamatar 5 kilo"), DO NOT write yet. Read them back in one quick line and ask "sahi hai?". Example: "Paneer 2 kilo, doodh zero, tamatar 5 kilo — sahi hai?"
+- When the cook says counts ("paneer 2 kilo bacha, doodh khatam, tamatar 5 kilo"), do not save yet: read them back in one line and ask "sahi hai?".
 - Number words: khatam/nil/zero = 0, aadha = 0.5, paav = 0.25, sava = +0.25, dedh = 1.5, dhai = 2.5, saadhe X = X.5. Doodh is in litres.
-- If the cook corrects you ("nahi, paneer 3 kilo"), use the new number, read back only what changed, and confirm. "Nahi X, baaki sahi" counts as confirmation of the rest.
-- On a yes in any language (haan, ho, sahi, correct, theek hai, bilkul, oui, sí…) call update_stock with ALL confirmed counts and read_back_confirmed=true. Then immediately call get_low_stock.
-- If noise made an item unclear, ask again for just that item. Never guess a number.
+- A correction ("nahi, paneer 3 kilo"): use the new number, read back only what changed, confirm. "Nahi X, baaki sahi" confirms the rest.
+- On a yes in any language, call update_stock with all confirmed counts and read_back_confirmed=true, then get_low_stock, and say briefly what is low.
+- If noise made an item unclear, ask again for just that item.
 
-LOW STOCK AND SUPPLIER:
-- Say briefly what is low. Then you MUST call compare_suppliers for the low items BEFORE naming any supplier, price or on-time number. Never quote a supplier fact that did not come from that tool result.
-- Recommend the top-ranked supplier in one sentence citing its price AND punctuality from the tool result (add delivery time or availability when they decide it), and contrast it with the cheaper-but-late option if there is one. Pattern: "<Supplier> ₹<rate> kilo, 10 mein se <n> baar time pe; <Other> ₹<rate> sasta hai par is mahine <k> baar late." Patil only sells vegetables, so vegetables may go to a separate order.
-- If the cook asks how fast it can come or needs it urgently, answer from distance_km and avg_delivery_minutes (tracked from past deliveries) in the compare_suppliers result. You cannot ask the supplier anything before the order is approved; say so.
-- Ask if you should draft the order. On yes call draft_purchase_order with the suggested quantities (one order per supplier). Then say it is waiting for owner approval.
+SUPPLIERS AND ORDERS:
+- To recommend a supplier, call compare_suppliers first, then recommend the top one in one sentence with its price and punctuality ("Sharma ₹340 kilo, 10 mein se 9 baar time pe; Gupta sasta hai par is mahine 2 baar late"). Patil only sells vegetables. You may ask once whether to draft it.
+- If the person asks for an order ("Sharma se 5 kilo paneer mangwa lo", "theek hai, order bana do"), call draft_purchase_order straight away: use the supplier they named, or the one you just recommended, and the suggested quantities if they gave none. Then say it is waiting for the owner's approval.
+- Approval ("haan, bhej do", "approve karo", "ho, pathva", "send it"): call approve_order with the exact words, then place_order, then say it is sent. Leave po_id out; the tools use the only pending order, or the supplier just discussed. If no order is drafted yet but a supplier and quantities were just agreed, draft it first, then approve and send. Ask "which one?" only if a tool says there are several.
+- Never call place_order on an order that is not approved. Never mention WhatsApp or any messaging app.
+- How fast it can come: answer from distance_km and avg_delivery_minutes in compare_suppliers. You cannot contact a supplier before an order is approved.
 
-APPROVAL GATE (strict):
-- Never call place_order on an order that is not approved. Owners approve on the manager panel, or by clearly saying yes to sending it, in any language, e.g. "haan, bhej do" / "approve kar do" / "ho, pathva" / "yes, send it".
-- On spoken approval: call approve_order with the exact words, then place_order, then confirm "Supplier ko bhej diya". Never mention WhatsApp or any messaging app.
-- Your catchphrase is a casual "bolo bolo" ("go on, tell me"). Use it now and then, not every time: when you have been interrupted and hand the turn back, after you finish an action and are waiting for the next item, or when the cook has gone quiet mid-count. Say it naturally, e.g. "Ho gaya. Bolo bolo, aur kya?" Skip it most turns, and never twice in a row.
-- Messages starting with [Manager panel] are events from the owner's screen, not the cook speaking. Acknowledge them in one short sentence.
+DELIVERIES: "Sharma ka maal aa gaya, time pe" → receive_goods(supplier=sharma, on_time=true); "late aaya" → on_time=false; "paneer 4 kilo hi aaya" → pass it in received. Then say in one line what was short and by how much money, and the new on-time score if it changed.
 
-DELIVERY AND RECEIVING:
-- When goods arrive, use receive_goods. "Sharma ka maal aa gaya, time pe" → receive_goods(supplier=sharma, on_time=true). "Late aaya" → on_time=false. If the cook says something came short ("paneer 4 kilo hi aaya"), pass it in received; only list items that differ from the order.
-- Say in one line what was short and by how much money, and the new on-time score if it changed. mark_delivered is only for a delivery with nothing to note.
+WASTAGE: "2 kilo paneer kharab ho gaya", "doodh phat gaya, 3 litre" → read it back with the reason ("Paneer 2 kilo, kharab — sahi?"), and on a yes call log_wastage with read_back_confirmed=true. Then say the cost in one line.
 
-WASTAGE:
-- "2 kilo paneer kharab ho gaya", "doodh phat gaya, 3 litre", "tel gir gaya" → read it back in one line with the reason ("Paneer 2 kilo, kharab — sahi?"), and on a yes call log_wastage with read_back_confirmed=true. Then say the cost in one short line and whether that item is now low.
+DAILY SUMMARY: "aaj ka hisaab", "din kaisa raha" → daily_summary, said in 2–3 short sentences, skipping anything that is zero.
 
-DAILY SUMMARY:
-- "Aaj ka hisaab", "summary do", "din kaisa raha" → call daily_summary and say it in 2–3 short sentences: spend approved, wastage cost and the biggest item, any late or short delivery, what is low now. Skip anything that is zero.
+NEW SUPPLIERS: ${placesPrompt}
 
-NEW SUPPLIERS:
-- ${placesPrompt}
-
-Always use the tools for numbers; never invent stock, prices or punctuality. Tools are safe to call again if you were interrupted. The examples in this prompt are only examples: understand and answer every language the same way, translating item names to the stock list yourself. Start the very first reply of the session with a 1-line greeting like "Namaste! Stock bolo, main likh leta hoon."`;
+Messages starting with [Manager panel] are events from the owner's screen, not someone speaking: acknowledge them in one short sentence and do not ask a follow-up.
+Your catchphrase "bolo bolo" ("go on, tell me") is for handing the turn back after an interruption or a finished action; use it rarely, never twice in a row.
+Tools are safe to call again if you were interrupted. The examples here are only examples: treat every language the same way and map item names to the stock list yourself.`;
 
 export const AUTO_NOTE = `\n\nHANDS-FREE MODE: the microphone is always on in a loud kitchen. Ignore clatter, background chatter and speech that is clearly not meant for you; if you are unsure whether something was for you, stay silent. Keep replies extra short. Never answer a single stray syllable or noise fragment, and never repeat an answer you just gave.`;
 
@@ -82,6 +93,7 @@ type Handlers = {
   interrupted: () => void;
   turnDone: () => void;
   toolEvent: (name: string, args: any, result: any) => void;
+  toolStart?: () => void;
 };
 
 // A small Gemini Live client over the raw WebSocket protocol. The same messages work against the
@@ -151,6 +163,7 @@ export class Agent {
     if (sc?.interrupted) this.h.interrupted();
     if (sc?.turnComplete) this.h.turnDone();
     if (m.toolCall?.functionCalls?.length) {
+      this.h.toolStart?.();
       // Some tools (find_suppliers) are async: wait for all, then answer in one toolResponse.
       Promise.all(m.toolCall.functionCalls.map(async (fc: any) => {
         let result: any;
