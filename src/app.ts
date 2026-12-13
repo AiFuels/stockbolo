@@ -9,6 +9,7 @@ import { getState, subscribe, tools, isLow, resetDemo, countItem, fmt, type Stat
 import { loadCloud, cloudActive, can as canCloud } from './cloud';
 import { voiceHooks, agent, noteToAgent } from './voice';
 import { mountNearby } from './nearby';
+import { venueSelects } from './dropdown';
 
 performance.mark('app-start');
 
@@ -376,6 +377,7 @@ function render(receipt?: string) {
   const nearby = dialog.querySelector<HTMLElement>('#nearby');
   if (nearby) mountNearby(nearby, { role: ME.role, known: getState().suppliers.map((s) => s.id), onAdded: async (name) => { await reloadCafe(); announce(`${name} added as a supplier`); } });
   wire(dialog);
+  venueSelects(dialog);
 }
 
 // Buttons inside the books.
@@ -444,7 +446,7 @@ function teamBody() {
   const roleSel = (m: any) => {
     const lastOwner = m.role === 'owner' && owners <= 1;
     return `<select data-role="${esc(m.email)}" aria-label="Role for ${esc(m.email)}" ${lastOwner ? 'disabled title="A café needs at least one owner"' : ''}>
-      ${['owner', 'manager', 'staff'].map((r) => `<option value="${r}" ${r === m.role ? 'selected' : ''}>${ROLE_LABEL[r]}</option>`).join('')}</select>`;
+      ${['owner', 'manager', 'staff'].map((r) => `<option value="${r}" data-desc="${ROLE_HELP[r]}" ${r === m.role ? 'selected' : ''}>${ROLE_LABEL[r]}</option>`).join('')}</select>`;
   };
   const member = (m: any) => {
     const you = m.email === ME.user.email;
@@ -459,7 +461,7 @@ function teamBody() {
   return `<section class="blk team-book">
     ${owner ? `<form class="invite" id="inviteForm">
       <input type="email" name="email" placeholder="Email address" required autocomplete="off" aria-label="Email to invite">
-      <select name="role" aria-label="Role">${['staff', 'manager', 'owner'].map((r) => `<option value="${r}">${ROLE_LABEL[r]}</option>`).join('')}</select>
+      <select name="role" aria-label="Role">${['staff', 'manager', 'owner'].map((r) => `<option value="${r}" data-desc="${ROLE_HELP[r]}">${ROLE_LABEL[r]}</option>`).join('')}</select>
       <button class="btn saffron small" type="submit">Invite</button>
     </form>
     <p class="hint role-help">${['owner', 'manager', 'staff'].map((r) => `<b>${ROLE_LABEL[r]}</b> ${ROLE_HELP[r].toLowerCase()}`).join(' · ')}</p>

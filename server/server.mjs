@@ -104,12 +104,15 @@ const server = http.createServer(async (req, res) => {
   res.end(req.method === 'HEAD' ? undefined : body);
 });
 
-// Text files are compressed once per process and kept (the 3D bundle goes from ~600 KB to ~140 KB).
+// Text files are compressed; hashed bundles once per process (the 3D bundle goes from ~600 KB to ~140 KB).
 const COMPRESSIBLE = /^\.(js|css|html|svg|json|txt|xml)$/;
 const packedCache = new Map();
 function packed(file, body, enc) {
+  const pack = () => enc === 'br' ? brotliCompressSync(body, { params: { [Z.BROTLI_PARAM_QUALITY]: 9 } }) : gzipSync(body, { level: 9 });
+  // Only hashed bundles are cached: their content never changes under the same name.
+  if (!file.includes(`${path.sep}assets${path.sep}`)) return pack();
   const key = enc + file;
-  if (!packedCache.has(key)) packedCache.set(key, enc === 'br' ? brotliCompressSync(body, { params: { [Z.BROTLI_PARAM_QUALITY]: 9 } }) : gzipSync(body, { level: 9 }));
+  if (!packedCache.has(key)) packedCache.set(key, pack());
   return packedCache.get(key);
 }
 const safeCode = (c) => (c === 1000 || (c >= 3000 && c <= 4999) ? c : 1000);
