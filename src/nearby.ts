@@ -15,6 +15,7 @@ let form = { item: '', radius: '5000' };
 let state: 'idle' | 'loading' | 'no_location' | 'error' = 'idle';
 let error = '';
 let found: { lat: number; lng: number; label: string } | null = null;
+let addr = '';
 
 const stars = (r: number | null, n: number) => r == null ? '<span class="nb-muted">No ratings yet</span>'
   : `<span class="nb-rating" aria-label="Rated ${r} out of 5 from ${n} reviews"><b>${r.toFixed(1)}</b> ★ <span class="nb-muted">(${n.toLocaleString('en-IN')})</span></span>`;
@@ -41,7 +42,7 @@ function locationForm(o: NearbyOpts) {
   if (o.role !== 'owner') return '<p class="nb-note">Ask the café owner to set the café location to search nearby suppliers.</p>';
   return `<div class="nb-loc">
     <p class="nb-note">Set your café location once, and StockBolo searches around it.</p>
-    <div class="nb-row"><input name="nbAddr" placeholder="Café address or area, e.g. Camp, Pune" aria-label="Café address or area">
+    <div class="nb-row"><input name="nbAddr" value="${esc(addr)}" placeholder="Café address or area, e.g. Camp, Pune" aria-label="Café address or area">
       <button class="btn small line" data-nb-locate>Find</button><button class="btn small line" data-nb-here>Use this device’s location</button></div>
     ${found ? `<div class="nb-row nb-found"><span>${esc(found.label)}</span><button class="btn small saffron" data-nb-save>Save café location</button></div>` : ''}
   </div>`;
@@ -79,7 +80,7 @@ function draw(el: HTMLElement, o: NearbyOpts) {
     search();
   });
   el.querySelector('[data-nb-locate]')?.addEventListener('click', async () => {
-    const q = (el.querySelector('[name=nbAddr]') as HTMLInputElement).value;
+    const q = addr = (el.querySelector('[name=nbAddr]') as HTMLInputElement).value;
     try { found = await api('/api/places?op=locate', { method: 'POST', body: JSON.stringify({ q }) }); state = 'no_location'; }
     catch (e: any) { state = 'error'; error = e.message; }
     redraw(); if (state === 'error') { state = 'no_location'; }
