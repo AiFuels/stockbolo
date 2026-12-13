@@ -1,5 +1,6 @@
 // Owner dashboard (/owner): inventory, suppliers and orders for the signed-in owner's café.
 import { themes, isVenue, type Venue } from './world/themes';
+import { ledgerHeader } from './ledger';
 import type { createCafe } from './cafe';
 import { signIn, signOut, api, esc, when, returning } from './gauth';
 
@@ -159,7 +160,8 @@ const ICONS: [RegExp, string][] = [[/paneer/i, 'paneer'], [/doodh|milk/i, 'doodh
 const itemIcon = (name: string) => { const m = ICONS.find(([r]) => r.test(name)); return m ? `<img src="/items/${m[1]}.png" alt="">` : `<span class="ini">${esc((name || '?')[0])}</span>`; };
 const initials = (n: string) => esc((n || '?').split(/\s+/).filter((w) => /^[A-Za-z]/.test(w)).slice(0, 2).map((w) => w[0]).join('').toUpperCase());
 const rs = (n: number) => '₹' + (n || 0).toLocaleString('en-IN');
-const lines = (o: any) => (o.lines || []).map((l: any) => `${esc(l.name)} ${esc(l.qty)} ${esc(l.unit)}`).join(', ');
+const lines = (o: any) => (o.lines || []).map((l: any) =>
+  `<span>${esc(l.name)} <strong>${esc(l.qty)} ${esc(l.unit)}</strong></span>`).join('');
 function currentStation() {
   const name = location.hash.slice(1);
   return Object.hasOwn(NAV_IC, name) ? name : 'overview';
@@ -191,7 +193,7 @@ function itemCard(i: any) {
     <div class="ic-top"><div class="ic-pic">${itemIcon(i.name)}</div><div class="ic-nm"><b>${esc(i.name)}</b><small>${esc(supName(i.supplier))}</small></div></div>
     <div class="ic-q"><b>${esc(i.stock)}</b><span>${esc(i.unit)}</span>${low ? '<em>Reorder</em>' : ''}</div>
     <div class="ic-bar"><i style="width:${pct}%"></i></div>
-    <div class="ic-foot ic-row"><span>Reorder at ${esc(i.reorder)} ${esc(i.unit)}</span><div class="ic-act">${can('manager') ? `<button class="ib" title="Edit" aria-label="Edit ${esc(i.name)}" data-edit="${i.id}">${PEN}</button><button class="ib" title="Delete" aria-label="Delete ${esc(i.name)}" data-del="${i.id}">${BIN}</button>` : `<button class="btn small line" data-count="${esc(i.id)}">Count</button>`}</div></div>
+    <div class="ic-foot ic-row"><span>Reorder at ${esc(i.reorder)} ${esc(i.unit)}</span><div class="ic-act">${can('manager') ? `<button class="ib" title="Edit" aria-label="Edit ${esc(i.name)}" data-edit="${esc(i.id)}">${PEN}</button><button class="ib" title="Delete" aria-label="Delete ${esc(i.name)}" data-del="${esc(i.id)}">${BIN}</button>` : `<button class="btn small line" data-count="${esc(i.id)}">Count</button>`}</div></div>
   </div>`;
 }
 function editCard(i: any = {}) {
@@ -213,9 +215,19 @@ function supCard(s: any) {
 function orderRow(o: any) {
   const mgr = can('manager');
   const receive = mgr ? `<button class="btn small" data-receive="${esc(o.id)}">Receive delivery</button>` : '<span class="st">On its way</span>';
-  const st = o.status === 'approved' ? receive : o.status === 'pending' ? (mgr ? `<div class="row-actions"><button class="btn small" data-approve="${o.id}">Approve</button><button class="btn small line" data-reject="${o.id}">Reject</button></div>` : '<span class="st">Awaiting approval</span>')
+  const st = o.status === 'approved' ? receive : o.status === 'pending' ? (mgr ? `<div class="row-actions"><button class="btn small" data-approve="${esc(o.id)}">Approve</button><button class="btn small line" data-reject="${esc(o.id)}">Reject</button></div>` : '<span class="st">Awaiting approval</span>')
     : `<span class="st ${o.status === 'delivered' ? 'ok' : 'low'}">${esc(o.status[0].toUpperCase() + o.status.slice(1))}</span>`;
-  return `<div class="or"><div class="av">${initials(supName(o.supplier))}</div><div class="ic-nm"><b>${esc(supName(o.supplier))}</b><small>${lines(o)} · ${when(o.createdAt)}</small></div><div class="or-amt">${rs(o.total)}</div>${st}</div>`;
+  const first = o.lines?.[0]?.name;
+  return `<article class="or order-slip">
+    <div class="ic-pic" aria-hidden="true">${first ? itemIcon(first) : NAV_IC.orders}</div>
+    <div class="ic-nm">
+      <b>${esc(supName(o.supplier))}</b>
+      <div class="order-lines">${lines(o)}</div>
+      <small>${when(o.createdAt)}</small>
+    </div>
+    <div class="or-amt">${rs(o.total)}</div>
+    <div class="order-action">${st}</div>
+  </article>`;
 }
 
 let game: ReturnType<typeof createCafe> | undefined;
@@ -313,6 +325,8 @@ function mountFloor(org: string) {
   let saved: string | null = null;
   try { saved = localStorage.getItem(key); } catch { /* private browsing */ }
   const initial = isVenue(saved) ? saved : 'courtyard';
+  // Deep links can open a station before the lazy-loaded renderer is ready.
+  document.body.dataset.venue = initial;
   trigger.onclick = showThemes;
   const tier = gpuTier();
   const fallback = (why = '3D is turned off on this device') => {
@@ -391,7 +405,7 @@ function teamBody() {
   const invite = (i: any) => `<div class="or tm inv"><div class="av">${esc(i.email[0].toUpperCase())}</div><div class="ic-nm"><b>${esc(i.email)}</b>
       <small>${ROLE_LABEL[i.role]} · ${i.expired ? '<span class="neg">expired</span>' : `expires ${when(i.expiresAt)}`}</small></div>
       <div class="row-actions">${i.expired ? '' : `<button class="btn small line" data-copy="${esc(inviteLink(i.token))}">Copy link</button>`}<button class="btn small line" data-revoke="${esc(i.token)}">${i.expired ? 'Remove' : 'Revoke'}</button></div></div>`;
-  return `<section class="blk"><div class="blk-h"><h2>Team</h2><span class="hint">${T!.members.length} ${T!.members.length === 1 ? 'member' : 'members'}${owner ? '' : ' · only owners can change the team'}</span></div>
+  return `<section class="blk team-book">
     ${owner ? `<form class="invite" id="inviteForm">
       <input type="email" name="email" placeholder="Email address" required autocomplete="off" aria-label="Email to invite">
       <select name="role" aria-label="Role">${['staff', 'manager', 'owner'].map((r) => `<option value="${r}">${ROLE_LABEL[r]}</option>`).join('')}</select>
@@ -431,29 +445,52 @@ function render(receipt?: string) {
   const items = [...D.items].sort((a, b) => Number(isLow(b)) - Number(isLow(a)) || String(a.name).localeCompare(b.name));
   const sups = [...D.suppliers].sort((a, b) => (b.onTime || 0) - (a.onTime || 0));
   let body = '';
-  if (tab === 'inventory') body = `<section class="blk"><div class="blk-h"><h2>Inventory</h2>${can('manager') ? '<button class="btn saffron small" id="add">Add item</button>' : '<span class="hint">Tap Count to record what is on the shelf</span>'}</div>
-      <div class="grid">${editing === 'new' ? editCard() : ''}${items.map(itemCard).join('') || '<p class="muted">No items yet.</p>'}</div></section>`;
-  if (tab === 'orders') body = `<section class="blk"><div class="blk-h"><h2>Orders</h2><span class="hint">${pending.length} awaiting approval · ${incoming.length} to receive · ${rs(spend)} approved</span></div>
-      <div class="list">${[...active, ...D.orders.filter(o => !['pending', 'approved'].includes(o.status))].map(orderRow).join('') || '<p class="muted">No orders yet.</p>'}</div></section>`;
-  if (tab === 'suppliers') body = `<section class="blk"><div class="blk-h"><h2>Suppliers</h2><span class="hint">Ranked by on-time deliveries</span></div>
-      <div class="grid">${sups.map(supCard).join('') || '<p class="muted">No suppliers yet.</p>'}</div></section>`;
+  let summary = '';
+  if (tab === 'inventory') {
+    summary = `<span><b>${D.items.length}</b> ${D.items.length === 1 ? 'item' : 'items'} · <b>${low.length}</b> low</span>
+      ${can('manager') ? '<button class="btn saffron small" id="add">Add item</button>' : '<span>Tap Count to update stock</span>'}`;
+    body = `<div class="grid">${editing === 'new' ? editCard() : ''}${items.map(itemCard).join('') || (editing ? '' : '<p class="muted">No items yet.</p>')}</div>`;
+  }
+  if (tab === 'orders') {
+    summary = `<span><b>${pending.length}</b> awaiting approval</span><span><b>${incoming.length}</b> to receive</span>
+      <span><b>${rs(spend)}</b> approved</span>`;
+    const archive = D.orders.filter(o => !['pending', 'approved'].includes(o.status));
+    body = `<div class="list">${[...active, ...archive].map(orderRow).join('') || '<p class="muted">No orders yet.</p>'}</div>`;
+  }
+  if (tab === 'suppliers') {
+    summary = '<span>Ranked by on-time deliveries</span>';
+    body = `<div class="grid">${sups.map(supCard).join('') || '<p class="muted">No suppliers yet.</p>'}</div>`;
+  }
   if (tab === 'team') {
-    if (!T) { body = '<section class="blk"><div class="blk-h"><h2>Team</h2></div><p class="muted">Loading the team…</p></section>'; loadTeam(); }
-    else body = teamBody();
+    if (!T) {
+      body = '<p class="muted">Loading the team…</p>';
+      loadTeam();
+    } else {
+      summary = `<span><b>${T.members.length}</b> ${T.members.length === 1 ? 'member' : 'members'}${can('owner') ? '' : ' · only owners can change the team'}</span>`;
+      body = teamBody();
+    }
   }
   const oldDialog = main.querySelector('dialog.ledger');
-  const scroll = oldDialog?.querySelector('.dash')?.scrollTop;
+  // A modal makes outside status messages inert. Keep the live region with
+  // whichever surface is active, including when the book is re-rendered.
+  const notice = document.getElementById('notice')!;
+  if (oldDialog) main.querySelector('.floor')!.append(notice);
+  const sameStation = oldDialog?.getAttribute('data-book') === tab;
+  const scroll = sameStation ? oldDialog?.querySelector('.dash')?.scrollTop : 0;
   oldDialog?.remove();
-  game?.sync(D.items, incoming.length, tab, !!receipt);
+  game?.sync(D.items, incoming.length, tab, !!receipt, showItem);
   if (receipt) announce(receipt);
   if (!body) return;
-  const entering = !oldDialog;
+  const entering = !sameStation;
+  const venue = document.body.dataset.venue ?? null;
+  const station = stations.find(s => s.key === tab)!;
   const dialog = document.createElement('dialog');
   dialog.className = entering ? 'ledger arriving' : 'ledger';
   dialog.setAttribute('aria-labelledby', 'stationTitle');
-  dialog.innerHTML = `<div class="dash">${body}</div>
-    <button class="leave" aria-label="Back to restaurant" autofocus>×</button>`;
-  dialog.querySelector('h2')!.id = 'stationTitle';
+  dialog.dataset.book = station.key;
+  dialog.innerHTML = `${ledgerHeader(isVenue(venue) ? venue : 'courtyard', ME.org.name, station.label, summary)}
+    <div class="dash">${body}</div>`;
+  dialog.append(notice);
   main.append(dialog);
   const leave = () => {
     history.replaceState(null, '', '#overview');
@@ -461,7 +498,12 @@ function render(receipt?: string) {
   };
   dialog.querySelector('button.leave')!.addEventListener('click', leave);
   dialog.oncancel = leave;
-  dialog.onclick = event => { if (event.target === dialog) leave(); };
+  dialog.onclick = event => {
+    if (event.target !== dialog) return;
+    const bounds = dialog.getBoundingClientRect();
+    if (event.clientX < bounds.left || event.clientX > bounds.right ||
+        event.clientY < bounds.top || event.clientY > bounds.bottom) leave();
+  };
   dialog.showModal();
   const page = dialog.querySelector('.dash')!;
   page.scrollTop = scroll ?? 0;
@@ -473,7 +515,7 @@ function render(receipt?: string) {
   }
   if (editing) {
     page.querySelector('.edit')?.scrollIntoView({ block: 'center' });
-    page.querySelector<HTMLInputElement>('[name=name]')?.focus();
+    page.querySelector<HTMLInputElement>('[name=name], [name=count]')?.focus({ preventScroll: true });
   }
   wire();
 }
@@ -524,6 +566,8 @@ function wire() {
     const name = (main.querySelector('[name=orgName]') as HTMLInputElement).value.trim();
     await post('renameOrg', { name }, 'Café renamed'); ME.org.name = name;
     document.getElementById('subtitle')!.textContent = `${name} · ${ROLE_LABEL[ME.role]}`;
+    const heading = main.querySelector('.book-name span');
+    if (heading) heading.textContent = name;
   };
   const del = document.getElementById('delOrg');
   if (del) del.onclick = async () => {

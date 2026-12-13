@@ -46,8 +46,8 @@
   font-weight: 600;
 }
 .spend b { margin-left: 8px; color: #ffd078; font: 800 19px var(--display); }
-/* Station ledgers */
-.ledger, #themes {
+/* Restaurant picker */
+#themes {
   width: min(940px, 94vw);
   max-height: none;
   margin: auto;
@@ -58,39 +58,7 @@
   border-radius: 25px;
   box-shadow: 0 0 0 3px var(--frame), 0 22px 60px #28140080;
 }
-.ledger::backdrop, #themes::backdrop { background: #24100480; backdrop-filter: blur(4px); }
-.ledger .dash { max-height: 82dvh; overflow: auto; padding: 0 24px 24px; }
-.ledger .blk { min-width: 0; gap: 0; }
-.ledger .blk-h {
-  padding: 22px 46px 18px 0;
-  background: var(--paper);
-  align-items: center;
-  position: sticky;
-  top: 0;
-  z-index: 1;
-}
-.ledger .leave {
-  z-index: 2;
-  position: absolute;
-  top: 18px;
-  right: 18px;
-  border-radius: 50%;
-  background: var(--track);
-  width: 36px;
-  height: 36px;
-  font-size: 25px;
-}
-.ledger h2 { font-size: 25px; }
-.ledger :is(.ic,.or,.sc2) { background: #fffdf8; min-width: 0; }
-.ledger .ic.low { border-color: #e19765; }
-.ledger .grid { grid-template-columns: repeat(auto-fill, minmax(min(245px, 100%), 1fr)); }
-.ledger .or small { white-space: normal; }
-.ledger :is(.ic-nm, .ic-foot) { overflow-wrap: anywhere; }
-.ledger .edit :is(input,select,label) { min-width: 0; }
-.ledger .ic-act { opacity: 1; }
-.ledger .ib, .ledger .btn.small { min-height: 36px; }
-.ledger .btn:not(.line) { background: var(--mint); }
-.ledger button:hover { filter: brightness(.9); }
+#themes::backdrop { background: #24100480; backdrop-filter: blur(4px); }
 
 .floor {
   position: relative;
@@ -181,22 +149,12 @@
 #tip { font-size: 13px; max-width: 240px; }
 #notice, .floor-status { bottom: 122px; left: 50%; transform: translateX(-50%); width: max-content; }
 .floor-status { bottom: 50%; }
-.ledger .selected { outline: 3px solid var(--saffron); outline-offset: -2px; }
-@media (prefers-reduced-motion: no-preference) {
-  .ledger.arriving[open] { animation: enter-ledger .2s .13s ease-out backwards; }
-  .ledger.arriving::backdrop { animation: soften .25s .1s backwards; }
-  @keyframes soften { from { background: transparent; backdrop-filter: none; } }
-  @keyframes enter-ledger { from { opacity: 0; transform: translateY(14px); } }
-}
 @media (max-width: 760px), (max-height: 540px) {
   .wrap:has(.floor) .top { inset: 12px 14px auto; }
   .wrap:has(.floor) .brand { max-width: calc(100% - 62px); gap: 8px; padding: 6px 12px 6px 6px; border-radius: 17px; }
   .wrap:has(.floor) .brand .name { font-size: 17px; }
   .wrap:has(.floor) .brand .sub { font-size: 11px; }
   .wrap:has(.floor) .mark { width: 34px; height: 34px; }
-  .ledger .dash { padding: 0 12px 14px; }
-  .ledger .leave { right: 10px; }
-  .ledger .or .ic-nm { flex-basis: 42%; }
   .camera { right: 8px; gap: 0; padding: 3px; }
   .camera button { width: 36px; height: 36px; }
   .camera svg { width: 20px; height: 20px; }
@@ -336,9 +294,7 @@
   color: #ffda9f;
 }
 [data-venue=courtyard] .station svg { border-radius: 50% 50% 6px 6px; }
-[data-venue=courtyard] .ledger .blk-h { border-bottom: 3px double var(--line2); margin-bottom: 12px; }
-[data-venue=courtyard] .ledger h2::before { content: '❉'; color: var(--saffron); margin-right: 9px; }
-[data-venue=courtyard] :is(.ledger, #themes)::before { content: ''; display: block; height: 9px; background: var(--hem); }
+[data-venue=courtyard] #themes::before { content: ''; display: block; height: 9px; background: var(--hem); }
 
 /* Block Roastery — enamel signs and numbered, square-cut counter tickets. */
 .acc[data-venue=roastery] .wrap {
@@ -354,7 +310,7 @@
   border-radius: 2px;
   box-shadow: 4px 4px 0 var(--trim);
 }
-[data-venue=roastery] .wrap :is(.mark,.camera button,.ledger *, .venues button, .chooser-head button) { border-radius: 1px; }
+[data-venue=roastery] .wrap :is(.mark,.camera button, .venues button, .chooser-head button) { border-radius: 1px; }
 [data-venue=roastery] .wrap .mark, [data-venue=roastery] .wrap #venue,
 [data-venue=roastery] .camera button:is(:hover,[aria-pressed=true]) { background: var(--mint); color: white; }
 [data-venue=roastery] .mark svg { fill: white; }
@@ -375,9 +331,7 @@
 [data-venue=roastery] .station::before { content: '0' counter(number); font: 600 1.15em var(--mono); color: var(--mint); }
 [data-venue=roastery] .station:hover { background: #e0e6fd; }
 [data-venue=roastery] .station small { font-family: var(--mono); text-transform: none; letter-spacing: 0; }
-[data-venue=roastery] :is(.ledger,#themes) { border-radius: 0; border-width: 1px; box-shadow: 6px 6px 0 var(--trim); }
-[data-venue=roastery] .ledger .blk-h { border-bottom: 2px solid var(--text); margin-bottom: 16px; }
-[data-venue=roastery] .ledger :is(.ic,.or,.sc2) { box-shadow: none; background: white; }
+[data-venue=roastery] #themes { border-radius: 0; border-width: 1px; box-shadow: 6px 6px 0 var(--trim); }
 
 /* Canopy Coffee — curved walnut and green leather with fine brass rules. */
 .acc[data-venue=lounge] .wrap {
@@ -404,10 +358,7 @@
 [data-venue=lounge] .station small { color: #c3ded1; }
 [data-venue=lounge] .station .attention, [data-venue=lounge] .floor .station svg { color: #f7cf86; }
 [data-venue=lounge] .station:hover, [data-venue=lounge] .camera button:is(:hover,[aria-pressed=true]) { background: #286953; }
-[data-venue=lounge] :is(.ledger,#themes) { border: 5px double var(--trim); border-radius: 32px; }
-[data-venue=lounge] .ledger h2 { font-weight: 500; text-transform: none; font-size: 30px; color: var(--text); }
-[data-venue=lounge] .ledger .blk-h { border-bottom: 1px solid var(--frame); margin-bottom: 12px; }
-[data-venue=lounge] .ledger :is(.ic,.or,.sc2) { border-radius: 22px; }
+[data-venue=lounge] #themes { border: 5px double var(--trim); border-radius: 32px; }
 
 /* Chaat Gali — painted vendor boards, a striped awning and tear-off tabs. */
 .acc[data-venue=bazaar] .wrap {
@@ -430,10 +381,8 @@
 [data-venue=bazaar] .floor .station svg { background: transparent; border-radius: 0; color: var(--mint); border-right: 2px dashed #dba864; }
 [data-venue=bazaar] #station-orders svg { color: var(--chili); }
 [data-venue=bazaar] .station:hover { background: #ffdd70; }
-[data-venue=bazaar] :is(.ledger,#themes) { border-radius: 12px; }
-[data-venue=bazaar] :is(.ledger,#themes)::before { content: ''; display: block; height: 14px; background: var(--awning); }
-[data-venue=bazaar] .ledger :is(.ic,.or,.sc2) { border-radius: 5px; border-bottom: 2px dashed var(--line2); }
-[data-venue=bazaar] .ledger h2 { color: var(--chili); }
+[data-venue=bazaar] #themes { border-radius: 12px; }
+[data-venue=bazaar] #themes::before { content: ''; display: block; height: 14px; background: var(--awning); }
 @media (max-width: 540px) {
   [data-venue=bazaar] .floor .station svg { border: none; }
   [data-venue=lounge] .wrap .stations { border-radius: 27px; }
