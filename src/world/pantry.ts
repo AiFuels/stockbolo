@@ -84,7 +84,13 @@ function packageStock(parent: Group, venue: Venue, x: number, index: number, fil
   } else jar(parent, x, colors[index%colors.length], fill);
 }
 
-export function buildPantry(parent: Group, items: Ingredient[], venue: Venue) {
+/** Everything the shelves show about the stock, so an unchanged catalogue never rebuilds them. */
+export function stockKey(items: Ingredient[]) {
+  return JSON.stringify(items.map(i => [i.id, i.name, i.stock, i.unit, i.reorder]));
+}
+
+/** The static shelf frame, built once per venue. Stock bays hang off the returned group. */
+export function buildShelves(parent: Group, venue: Venue) {
   const [x,z,width,height] = layouts[venue].shelves;
   const shelves = group(parent,x,0,z);
   shelves.scale.set(width/4.22,height/2.98,venue === 'courtyard' ? 1 : .82);
@@ -110,33 +116,48 @@ export function buildPantry(parent: Group, items: Ingredient[], venue: Venue) {
     box(shelves, edge, 0,.13+row*.71,.4,4.21,.032,.024);
     if (market && row < 4) box(shelves, '#ef5d26', 0,.235+row*.71,.37,4.2,.09,.05);
   }
+  return shelves;
+}
+
+/** Stock bays on the shelves and produce bins in front. Returns the new groups so they can be replaced later. */
+export function buildStock(shelves: Group, parent: Group, items: Ingredient[], venue: Venue) {
+  const market = venue === 'bazaar';
+  const built: Group[] = [];
 
   // Sixteen bays. When a catalogue outgrows the shelves, each bay shows
   // the average of its individual stock ratios, never a sum of unlike units.
   const bays = Array.from({length: 16}, () => [] as Ingredient[]);
   const priority = (item: Ingredient) => /tomato|tamatar|aloo|potato|mirch|pyaaz|onion|doodh|milk|oil/i.test(item.name);
   const ordered = [...items].sort((a,b) => Number(priority(b)) - Number(priority(a)));
-  ordered.forEach((item, i) => bays[i % bays.length].push(item));
+  ordered.forEach((item, i) => { bays[i % bays.length].push(item); });
   for (const [index, entries] of bays.entries()) {
     if (!entries.length) continue;
-    const fill = entries.reduce((sum, item) => sum + supply(item), 0) / entries.length;
+    // Eighths keep the package sizes (and the geometry cache keys) to a small fixed set.
+    const raw = entries.reduce((sum, item) => sum + supply(item), 0) / entries.length;
+    const fill = raw > 0 ? Math.max(1/8, Math.round(raw*8)/8) : 0;
     const item = entries[0];
     const label = entries.length === 1 ? `${item.name} · ${item.stock} ${item.unit}` : entries.map(i => i.name).join(', ');
     const action = entries.length === 1 ? 'item:' + item.id : 'inventory';
     const bay = group(shelves, (index%4-1.5)*1.026, .169+Math.floor(index/4)*.71, .1);
     tag(bay, action, label);
+    built.push(bay);
     const alert = entries.some(i => i.stock <= i.reorder);
     box(bay, alert ? '#f0612b' : '#ffe6a9', 0,-.057,.32,.31,.095,.038);
     const count = Math.ceil(fill*3);
     for (let j=0; j<count; j++) packageStock(bay, venue, (j-(count-1)/2)*.305, index, fill);
+    // Shelf stock sits in the shelves' own shade: keeping its sixteen bays out of
+    // the shadow map saves sixteen shadow-pass draws for no visible change.
+    bay.traverse(node => { node.castShadow = false; });
     if (index < 6 && (market || venue === 'courtyard')) {
       const bin = market
         ? group(parent, -7.05+(index%3)*1.2, 0, -1.67 + Math.floor(index/3)*.86)
         : group(parent, -6.95+(index%3)*1.31, 0, -2.12 + Math.floor(index/3)*1.2);
       if (market) bin.scale.setScalar(.84);
       tag(bin, action, label);
+      built.push(bin);
       bin.rotation.y = -.1 + index*.048;
       crate(bin, fill, entries.length === 1 ? item.name : '');
     }
   }
+  return built;
 }

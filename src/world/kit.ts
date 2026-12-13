@@ -31,6 +31,8 @@ export function tag(object: Parent, action: string, label: string, feedback?: st
 
 function mesh(parent: Parent, geometry: T.BufferGeometry, color: string, x: number, y: number, z: number) {
   const object = new T.Mesh(geometry, material(color));
+  // Parts cast by default; set castShadow = false to keep one out of the shadow map.
+  object.castShadow = true;
   object.position.set(x, y, z);
   parent.add(object);
   return object;
