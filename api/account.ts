@@ -5,6 +5,7 @@
 //   POST ?op=item {id?, name, unit, stock, reorder, supplier}   (upsert)
 //   POST ?op=delItem {id}
 //   POST ?op=order {id, status: approved|rejected}
+//   POST ?op=receive {id} (full delivery of an approved order)
 import { fs, whoIs, isAdmin, body, sender } from './_lib/accounts.js';
 import { FieldValue } from '@google-cloud/firestore';
 
@@ -85,9 +86,41 @@ export default async function handler(req: any, res: any) {
       await orgRef.update({ itemCount: FieldValue.increment(-1) });
       return send(200, { ok: true });
     }
-    if (op === 'order') {
-      if (!['approved', 'rejected'].includes(b.status)) return send(400, { error: 'Bad status' });
-      await orgRef.collection('orders').doc(String(b.id)).update({ status: b.status, decidedAt: now });
+    if (op === 'order' || op === 'receive') {
+      if (typeof b.id !== 'string' || !b.id || b.id.includes('/')) return send(400, { error: 'Invalid order ID' });
+      if (op === 'order' && !['approved', 'rejected'].includes(b.status)) return send(400, { error: 'Bad status' });
+      const ref = orgRef.collection('orders').doc(b.id);
+      const error = await db.runTransaction(async (tx) => {
+        const order = (await tx.get(ref)).data();
+        if (!order) return 'Order not found';
+        if (op === 'order') {
+          if (order.status === b.status) return;
+          if (order.status !== 'pending') return 'This order has already been decided';
+          tx.update(ref, { status: b.status, decidedAt: now });
+          return;
+        }
+        // Transactions can retry. Stock and the receipt must commit together exactly once.
+        if (order.status === 'delivered') return;
+        if (order.status !== 'approved') return 'Approve the order before receiving it';
+        if (!Array.isArray(order.lines) || !order.lines.length) return 'This order has no items';
+        const items = await tx.get(orgRef.collection('items'));
+        const quantities = new Map<string, number>();
+        for (const line of order.lines) {
+          // Starter orders and older records identify ingredients by name and unit.
+          const matches = items.docs.filter((item) =>
+            item.get('unit') === line.unit && (line.itemId ? item.id === line.itemId : item.get('name') === line.name));
+          if (matches.length !== 1) return `Check the inventory name and unit for ${line.name} before receiving`;
+          const qty = Number(line.qty);
+          if (!Number.isFinite(qty) || qty <= 0) return 'Invalid delivery quantity';
+          const id = matches[0].id;
+          quantities.set(id, (quantities.get(id) || 0) + qty);
+        }
+        for (const [id, qty] of quantities) {
+          tx.update(orgRef.collection('items').doc(id), { stock: FieldValue.increment(qty), updatedAt: now });
+        }
+        tx.update(ref, { status: 'delivered', deliveredAt: now });
+      });
+      if (error) return send(409, { error });
       return send(200, { ok: true });
     }
     send(404, { error: 'Unknown op' });
