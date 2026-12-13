@@ -81,7 +81,7 @@ export class Speaker {
   underruns = 0;
   private playing = false;
   private stoppedAt = 0;
-  private pending: ArrayBuffer[] = [];
+  private pending: (ArrayBuffer | { end: true })[] = [];
   private ready: Promise<void>;
   constructor() {
     this.analyser.fftSize = 1024; this.gain.connect(this.analyser); this.analyser.connect(this.ctx.destination);
@@ -93,7 +93,7 @@ export class Speaker {
         if (typeof d.playing === 'boolean') { this.playing = d.playing; if (!d.playing) this.stoppedAt = performance.now(); }
       };
       node.connect(this.gain);
-      for (const b of this.pending.splice(0)) node.port.postMessage(b, [b]);
+      for (const m of this.pending.splice(0)) node.port.postMessage(m, m instanceof ArrayBuffer ? [m] : []);
     });
   }
   /** Queue one chunk of 24 kHz PCM16 (base64). */
@@ -105,7 +105,7 @@ export class Speaker {
     if (this.node) this.node.port.postMessage(buf, [buf]); else this.pending.push(buf);
   }
   /** The model finished its turn: play out whatever is buffered, even if under the prebuffer. */
-  end() { this.node?.port.postMessage({ end: true }); }
+  end() { if (this.node) this.node.port.postMessage({ end: true }); else if (this.pending.length) this.pending.push({ end: true }); }
   get speaking() { return this.playing; }
   /** True while the agent is talking and for a short echo tail after it stops. */
   get echoing() { return this.playing || performance.now() - this.stoppedAt < 350; }
