@@ -187,7 +187,8 @@ function mountScene() {
     game.start();
     cam.hidden = false;
     // Fade the 3D in over the still picture once the venue is built, compiled and drawn.
-    game.ready.then(() => requestAnimationFrame(() => requestAnimationFrame(() => {
+    // A venue that fails to build rejects ready, which lands in the fallback below.
+    return game.ready.then(() => requestAnimationFrame(() => requestAnimationFrame(() => {
       if (!game) return;
       document.body.classList.add('live3d');
       performance.mark('cafe-3d');

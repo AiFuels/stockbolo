@@ -140,7 +140,9 @@ export function createCafe(canvas: HTMLCanvasElement, tooltip: HTMLElement, even
   let pickables: Mesh[] = [];
   let tuner: ReturnType<typeof governor> | undefined;
   let ready!: () => void;
-  const readyPromise = new Promise<void>(resolve => { ready = resolve; });
+  let failed!: (error: unknown) => void;
+  const readyPromise = new Promise<void>((resolve, reject) => { ready = resolve; failed = reject; });
+  readyPromise.catch(() => {});
 
   function settleSteam(root: Object3D) {
     for (const particle of root.getObjectsByProperty('name', 'steam')) {
@@ -268,7 +270,9 @@ export function createCafe(canvas: HTMLCanvasElement, tooltip: HTMLElement, even
       if (!stopped && wanted === key) activate(venue);
     }, error => {
       venues.delete(key);
-      console.error(error);
+      // No venue has ever shown: let the app fall back to the still picture.
+      if (!active) failed(error);
+      else console.error(error);
     });
   }
   function timeOfDay() {
