@@ -38,13 +38,26 @@ function signInScreen() {
   </div>`;
 }
 
+// Placeholder in the dashboard's own shape while Google signs the owner in and the data loads.
+function skeleton() {
+  const bar = (w: string, h = 12) => `<i class="sk" style="width:${w};height:${h}px"></i>`;
+  const row = () => `<tr><td>${bar('60%')}</td><td>${bar('40%')}</td><td>${bar('40%')}</td><td>${bar('70%')}</td><td>${bar('50%')}</td><td></td></tr>`;
+  main.innerHTML = `<div class="dash" aria-busy="true" aria-label="Loading your dashboard">
+    <div class="kpis">${[0, 1, 2, 3].map(() => `<div>${bar('48px', 26)}${bar('100px')}</div>`).join('')}</div>
+    <section class="blk"><div class="blk-h">${bar('110px', 18)}</div>
+      <table class="inv"><thead><tr><th>Item</th><th>In stock</th><th>Reorder at</th><th>Supplier</th><th>Status</th><th></th></tr></thead><tbody>${[0, 1, 2, 3, 4].map(row).join('')}</tbody></table></section>
+    <section class="blk"><div class="blk-h">${bar('100px', 18)}</div><div class="sups">${[0, 1, 2].map(() => `<div class="sup">${bar('70%', 14)}${bar('100%', 6)}${bar('80%')}</div>`).join('')}</div></section>
+  </div>`;
+}
+
 async function boot() {
   // A returning owner is signed in by Google within a second or two: show a quiet loader, not the full sign-in page.
   const quiet = returning();
-  if (quiet) { document.body.classList.add('signin'); main.innerHTML = '<div class="signing"><div class="spin"></div><p>Signing you in…</p></div>'; }
+  if (quiet) skeleton();
   else signInScreen();
   await signIn(() => { if (!document.getElementById('gbtn')) signInScreen(); return document.getElementById('gbtn')!; }, { quiet });
   document.body.classList.remove('signin');
+  skeleton();
   let me;
   try { me = await api('/api/account?op=me'); } catch (e: any) { return gate(`<p class="acc-err">${esc(e.message)}</p><button class="btn" onclick="location.reload()">Try again</button>`); }
   whoEl.innerHTML = `<div class="who">${me.user.picture ? `<img src="${esc(me.user.picture)}" referrerpolicy="no-referrer" alt="">` : ''}<span>${esc(me.user.email)}</span></div>
