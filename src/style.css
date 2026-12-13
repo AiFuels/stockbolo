@@ -437,3 +437,6 @@ body.noisy #noiseVol { display: block; }
 .typebox svg { width: 18px; height: 18px; fill: #fff; }
 .typebox { border-top: 1px solid var(--line); padding-top: 10px; }
 .toggle[aria-pressed='true'] span:last-child::before { content: '🔊 '; }
+.endbtn { height: 26px; padding: 0 10px; border-radius: 99px; border: 1px solid rgba(224, 65, 47, .35); color: var(--chili); background: #fff; font: 700 11.5px var(--font); }
+.endbtn:hover { background: #fef2f2; }
+.endbtn[hidden] { display: none; }

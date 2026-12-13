@@ -45,6 +45,7 @@ function setStatus(s: string, detail?: string) {
   if (s === 'live') applyMode();
   if (s !== 'live') mic.live = false;
   if (s === 'offline') setPtt('idle');
+  $('endBtn').hidden = !(s === 'live' || s === 'connecting');
 }
 const shortModel = (m?: string) => (m || '').replace(/^models\//, '').replace(/-preview(-\d\d-\d{4})?/, '').replace('gemini-live-', 'Gemini Live ').replace('-flash-native-audio', ' Flash').replace(/^gemini-(\d[\d.]*)-live/, 'Gemini $1 Live').replace(/^gemini-/, 'Gemini ');
 function setLatency(ms: number) { console.debug('first word after', ms, 'ms'); }
@@ -411,6 +412,11 @@ function toast(msg: string, kind = '') {
   clearTimeout(toastT); toastT = window.setTimeout(() => t.classList.remove('show'), 3200);
 }
 // Things to ask: tap one to send it as text (handy for demos); speaking it works the same.
+// End: close the Live session, release the mic and stop playback. Tapping the mascot starts a new one.
+$('endBtn').addEventListener('click', () => {
+  agent.close(); mic.stop(); speaker?.stop(); muted = false; cur = null;
+  setStatus('offline'); setPtt('idle'); sysNote('Session ended · mic off');
+});
 // Typed turns (the text box) go into the same Live session; replies are still spoken.
 async function sendText(text: string) {
   text = text.trim(); if (!text) return;

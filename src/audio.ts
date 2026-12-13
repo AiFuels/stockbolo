@@ -43,6 +43,13 @@ export class Mic {
     this.node.port.onmessage = (e) => { if (this.live) this.onChunk(b64(e.data.pcm), e.data.peak); };
     src.connect(this.analyser); src.connect(this.node);
   }
+  // Release the microphone completely (the browser's mic indicator turns off).
+  stop() {
+    this.live = false;
+    this.stream?.getTracks().forEach((t) => t.stop());
+    this.node?.disconnect(); this.ctx?.close().catch(() => {});
+    this.stream = undefined; this.node = undefined; this.analyser = undefined; this.ctx = undefined;
+  }
 }
 
 export class Speaker {
@@ -72,16 +79,17 @@ export class KitchenNoise {
   // Simulated kitchen, played through the speakers only (never mixed into the mic stream):
   // exhaust hum, tawa sizzle, tadka bursts, utensil clangs, a pressure-cooker whistle and staff chatter.
   // Chatter clips are generated with macOS text-to-speech (public/noise/c1-c18.m4a), so no third-party audio.
-  ctx?: AudioContext; master?: GainNode; timers: number[] = []; on = false; volume = 0.8;
+  ctx?: AudioContext; master?: GainNode; timers: number[] = []; on = false; volume = 0.6; // slider 0–1; full slider = MAX_GAIN (a quarter of the old loudness)
   private clips: AudioBuffer[] = [];
-  setVolume(v: number) { this.volume = v; if (this.ctx && this.master && this.on) this.master.gain.setTargetAtTime(v * 1.6, this.ctx.currentTime, 0.1); }
+  setVolume(v: number) { this.volume = v; if (this.ctx && this.master && this.on) this.master.gain.setTargetAtTime(Math.min(1, Math.max(0, v)) * KitchenNoise.MAX_GAIN, this.ctx.currentTime, 0.1); }
+  static MAX_GAIN = 0.4;
   private later(fn: () => void, min: number, max: number) { this.timers.push(window.setTimeout(() => { if (this.on) fn(); }, min + Math.random() * (max - min))); }
   async start() {
     if (this.on) return; this.on = true;
     const ctx = this.ctx || (this.ctx = new AudioContext());
     ctx.resume();
     const master = this.master = ctx.createGain(); master.gain.value = 0; master.connect(ctx.destination);
-    master.gain.linearRampToValueAtTime(this.volume * 1.6, ctx.currentTime + 1);
+    master.gain.linearRampToValueAtTime(Math.min(1, Math.max(0, this.volume)) * KitchenNoise.MAX_GAIN, ctx.currentTime + 1);
     const noise = (seconds: number, brown = false) => {
       const b = ctx.createBuffer(1, ctx.sampleRate * seconds, ctx.sampleRate); const d = b.getChannelData(0); let last = 0;
       for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; if (brown) { last = (last + 0.02 * w) / 1.02; d[i] = last * 3.5; } else d[i] = w; }
