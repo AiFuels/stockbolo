@@ -1,25 +1,26 @@
 import { defineConfig } from 'vite';
 
-// In dev, serve /api/token from the same handler Vercel runs in production.
+// Dev runs the same backend as Cloud Run: start `npm run dev:server` (server/server.mjs on :8080)
+// next to `npm run dev`, and Vite forwards /api and the /live WebSocket to it.
+const BACKEND = process.env.DEV_BACKEND || 'http://localhost:8080';
+
 export default defineConfig({
   plugins: [{
-    // Start fetching the 3D café (three.js) with the page itself, not after the app script has run.
-    name: 'preload-cafe',
-    apply: 'build',
-    transformIndexHtml(html, ctx) {
-      const chunk: any = Object.values(ctx.bundle || {}).find((c: any) => c.type === 'chunk' && c.name === 'cafe');
-      return chunk && ctx.filename.endsWith('index.html') ? html.replace('</head>', `  <link rel="modulepreload" href="/${chunk.fileName}" />\n</head>`) : html;
-    },
-  }, {
-    name: 'local-api',
+    name: 'pages',
     configureServer(server) {
-      for (const name of ['token', 'usage', 'account', 'admin', 'config']) server.middlewares.use(`/api/${name}`, async (req, res) => {
-        const mod = await server.ssrLoadModule(`/api/${name}.ts`);
-        req.url = req.originalUrl; // keep ?op= for the handler
-        await mod.default(req, res);
+      // Mirror the server's clean URLs: /owner redirects to /, /admin serves admin.html.
+      server.middlewares.use((req, res, next) => {
+        if (req.url?.startsWith('/owner')) { const q = req.url.split('?')[1]; res.statusCode = 301; res.setHeader('location', '/' + (q ? '?' + q : '')); return res.end(); }
+        if (req.url === '/admin') req.url = '/admin.html';
+        next();
       });
-      server.middlewares.use((req, res, next) => { if (req.url?.startsWith('/owner')) { res.statusCode = 301; res.setHeader('location', '/' + (req.url.split('?')[1] ? '?' + req.url.split('?')[1] : '')); return res.end(); } if (req.url === '/admin') req.url = '/admin.html'; next(); });
     },
   }],
+  server: {
+    proxy: {
+      '/api': { target: BACKEND, xfwd: true }, // xfwd: the server sees http, so /api/token hands back a ws:// URL
+      '/live': { target: BACKEND, ws: true },
+    },
+  },
   build: { rollupOptions: { input: { main: 'index.html', admin: 'admin.html' } } },
 });

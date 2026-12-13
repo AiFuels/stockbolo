@@ -1,33 +1,46 @@
 {
-  "name": "bhandar-kitchen-agent",
+  "name": "stockbolo",
   "version": "1.0.0",
-  "description": "",
+  "private": true,
+  "description": "StockBolo: a voice-run kitchen stock agent on Gemini Live and Cloud Run",
+  "type": "module",
+  "engines": {
+    "node": ">=22 <23"
+  },
   "scripts": {
     "dev": "vite",
-    "build": "vite build && npm run build:api",
+    "dev:server": "npm run build:api && node --watch server/server.mjs",
+    "typecheck": "tsc -p .",
+    "build": "npm run typecheck && vite build && npm run build:api",
     "build:api": "esbuild api/account.ts api/admin.ts api/config.ts api/places.ts --bundle --platform=node --format=esm --packages=external --outdir=server/api",
     "start": "node server/server.mjs",
     "preview": "vite preview",
+    "test": "node --import tsx --test \"tests/unit/**/*.test.ts\" \"tests/server/**/*.test.mjs\"",
+    "test:int": "npm run test:roles",
     "test:roles": "esbuild tests/roles.test.ts --bundle --platform=node --format=esm --packages=external --outfile=tests/.roles.mjs && node tests/.roles.mjs",
-    "eval:agent": "node tests/agent-eval.mjs",
-    "test:places": "esbuild tests/places.test.ts --bundle --platform=node --format=esm --packages=external --outfile=tests/.places.mjs && node tests/.places.mjs"
+    "test:places": "esbuild tests/places.test.ts --bundle --platform=node --format=esm --packages=external --outfile=tests/.places.mjs && node tests/.places.mjs",
+    "lint": "biome lint .",
+    "eval:agent": "node tests/agent-eval.mjs"
   },
-  "keywords": [],
-  "author": "",
   "license": "ISC",
-  "type": "module",
   "dependencies": {
     "@google-cloud/firestore": "^9.4.1",
-    "@google/genai": "^3.9.0",
-    "@types/leaflet": "^1.9.23",
     "google-auth-library": "^11.4.0",
-    "leaflet": "^1.9.4",
-    "three": "^0.180.0"
+    "ws": "8.23.2"
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
+    "@playwright/test": "^1.66.0",
+    "@types/leaflet": "^1.9.23",
+    "@types/node": "^22.20.8",
     "@types/three": "^0.180.0",
-    "@vercel/node": "^40.0.0",
+    "@types/ws": "^8.18.2",
+    "esbuild": "0.28.2",
+    "leaflet": "^1.9.4",
     "playwright-core": "^1.66.0",
+    "three": "^0.180.0",
+    "three-mesh-bvh": "^0.10.1",
+    "tsx": "^4.23.16",
     "typescript": "^7.0.2",
     "vite": "^8.4.2"
   }

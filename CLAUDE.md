@@ -17,3 +17,12 @@
 - stockbolo.com and www are Cloud Run domain mappings; Cloudflare is DNS only (no proxy, no Workers).
 - No Vercel, no Cloudflare Workers. Anything that costs money (min-instances > 0, load balancers) needs Eric's OK.
 - Preview a branch without touching production: `TAG=name scripts/deploy-gcp.sh` (no-traffic revision at https://name---stockbolo-yj47hrav5a-uc.a.run.app).
+
+## Local dev and checks
+- Node 22 (`.nvmrc`, `engines`), the same major as the `node:22-slim` image.
+- `npm run dev:server` (bundles api/ and runs server/server.mjs on :8080) plus `npm run dev` (Vite on :5173,
+  forwarding /api and the /live WebSocket to :8080). There is no separate dev API; dev runs the prod server code.
+- Before pushing: `npm run typecheck`, `npm test` (no credentials), `npm run build` (runs typecheck first).
+  `npm run test:int` / `test:roles` / `test:places` hit the real Firestore and need `GCP_SA_JSON`.
+- Runtime deps are only what server/server.mjs and the bundled api/ import (firestore, google-auth-library, ws).
+  Everything the browser bundle uses (three, leaflet) and every tool is a devDependency, so the image stays lean.
