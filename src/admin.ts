@@ -7,7 +7,7 @@ const gate = (html: string) => { main.innerHTML = `<section class="panel gate">$
 
 async function boot() {
   gate(`<h1>Admins only</h1><p>Sign in with your developer Google account.</p><div id="gbtn"></div>`);
-  await signIn(document.getElementById('gbtn')!);
+  await signIn(() => document.getElementById('gbtn')!);
   whoEl.innerHTML = `<a class="ghost" href="/owner" style="display:inline-flex;align-items:center;text-decoration:none">Owner view</a><button class="ghost" id="out">Sign out</button>`;
   document.getElementById('out')!.onclick = signOut;
   let d;

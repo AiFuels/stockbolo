@@ -1,5 +1,5 @@
 // Owner dashboard (/owner): inventory, suppliers and orders for the signed-in owner's café.
-import { signIn, signOut, api, esc, when } from './gauth';
+import { signIn, signOut, api, esc, when, returning } from './gauth';
 
 const main = document.getElementById('main')!;
 const whoEl = document.getElementById('who')!;
@@ -39,8 +39,11 @@ function signInScreen() {
 }
 
 async function boot() {
-  signInScreen();
-  await signIn(document.getElementById('gbtn')!);
+  // A returning owner is signed in by Google within a second or two: show a quiet loader, not the full sign-in page.
+  const quiet = returning();
+  if (quiet) { document.body.classList.add('signin'); main.innerHTML = '<div class="signing"><div class="spin"></div><p>Signing you in…</p></div>'; }
+  else signInScreen();
+  await signIn(() => { if (!document.getElementById('gbtn')) signInScreen(); return document.getElementById('gbtn')!; }, { quiet });
   document.body.classList.remove('signin');
   let me;
   try { me = await api('/api/account?op=me'); } catch (e: any) { return gate(`<p class="acc-err">${esc(e.message)}</p><button class="btn" onclick="location.reload()">Try again</button>`); }
