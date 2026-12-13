@@ -6,21 +6,28 @@
 
 ### Just say it. We'll stock it.
 
-Voice stock counts and supplier orders for café kitchens, in Hindi, Marathi and Hinglish.
+**Voice-first kitchen inventory, low-stock alerts, and WhatsApp supplier ordering** for café and restaurant kitchens — in **Hindi, Marathi, and Hinglish**, powered by **Gemini Live**.
 
-[![Live demo](https://img.shields.io/badge/Live_demo-stockbolo.vercel.app-FFB23F?style=for-the-badge)](https://stockbolo.vercel.app)
+[![Live demo](https://img.shields.io/badge/Live_demo-stockbolo.com-FFB23F?style=for-the-badge)](https://stockbolo.com)
+[![Vercel mirror](https://img.shields.io/badge/Vercel-stockbolo.vercel.app-140F08?style=for-the-badge)](https://stockbolo.vercel.app)
 ![Gemini Live](https://img.shields.io/badge/Gemini_Live-native_audio-4285F4?style=for-the-badge&logo=googlegemini&logoColor=white)
 ![Vertex AI](https://img.shields.io/badge/Vertex_AI-4285F4?style=for-the-badge&logo=googlecloud&logoColor=white)
 ![Google Cloud](https://img.shields.io/badge/Google_Cloud-34A853?style=for-the-badge&logo=googlecloud&logoColor=white)
 ![PS 02](https://img.shields.io/badge/PS_02-deskless_%26_vernacular-EA4335?style=for-the-badge)
 
-## [▶ Try it live](https://stockbolo.vercel.app)
+## [▶ Try it live at stockbolo.com](https://stockbolo.com)
 
-<sub>Built for <i>Build with Gemini</i> (YourStory × Google Cloud × Hack2skill), PS 02.</sub>
+<sub>Built for <i>Build with Gemini</i> (YourStory × Google Cloud × Hack2skill), PS 02 — Deskless & Vernacular AI.</sub>
 
 <img src="docs/screenshot-desktop.png" alt="StockBolo kitchen dashboard: stock cards, conversation, approvals and the push-to-talk mascot" />
 
 </div>
+
+## Who it's for
+
+- **Café, restaurant, bakery, and cloud-kitchen teams:** Speak closing stock counts hands-free in Hindi, Marathi, or Hinglish instead of typing into spreadsheets after a long shift.
+- **Kitchen owners and managers:** Catch low-stock items early, compare suppliers on both price and on-time delivery history, and keep a strict approval gate before any WhatsApp order is sent.
+- **Voice AI and Gemini Live developers:** A working reference for Vertex AI native audio streaming, push-to-talk interruption handling in noisy rooms, ticket-gated Cloudflare Worker proxying, and idempotent function calling with human-in-the-loop approval.
 
 ## How it works
 
@@ -34,9 +41,40 @@ Voice stock counts and supplier orders for café kitchens, in Hindi, Marathi and
 
 A late delivery lowers that supplier's on-time score, which changes the next recommendation.
 
+## Real-world café kitchen examples
+
+How [stockbolo.com](https://stockbolo.com) fits real day-to-day kitchen workflows:
+
+1. **Closing stock count with wet hands and kitchen clatter**
+   At 10:45 PM after service, a café cook has wet or busy hands and background pan noise. Instead of unlocking a phone to type counts, they hold push-to-talk (so clatter never triggers false inputs) and say: *"Paneer do kilo bacha, doodh khatam, tamatar paanch kilo."* StockBolo reads the counts back first. If they catch a mistake mid-sentence, they press and interrupt — *"Nahi, paneer teen kilo"* → *"Haan"* — and only confirmed numbers are saved.
+
+2. **Vernacular Marathi, Hindi, and Hinglish counts with everyday fractions**
+   Kitchen staff naturally speak local ingredient names and Indian fractions (*kanda*, *batata*, *dedh kilo*, *aadha litre*, *khatam*) rather than English catalog terms. A cook can say *"Kanda paanch kilo bacha, batata khatam, doodh aadha litre"* or approve in Marathi (*"Ho, pathva"*). Because Gemini Live processes native audio directly, there is no brittle translation step.
+
+3. **Picking reliable suppliers over "cheapest on paper"**
+   When milk, paneer, or vegetables drop below reorder level before the morning rush, the cheapest vendor is not always the safest choice. Asking *"Kya kya kam hai?"* triggers `compare_suppliers`, ranking vendors by **40% on-time record, 30% price, 15% delivery time, and 15% availability**. For example, it can recommend Sharma (₹340/kg, 9/10 on-time deliveries) over Gupta (₹320/kg, 2 late deliveries this month), and split vegetable items to a produce vendor like Patil.
+
+4. **Owner approval gate before WhatsApp ordering**
+   Staff can draft restock orders at closing time without being able to send supplier messages unapproved. `draft_purchase_order` creates a **pending** order, while `place_order` refuses to execute until the owner either taps **Approve & send on WhatsApp** on their screen or gives spoken confirmation (*"Haan, bhej do"*).
+
+5. **Morning delivery check-in that updates tomorrow's ranking**
+   When the morning delivery arrives, a single voice update — *"Sharma ka maal aa gaya, time pe"* or *"Sharma ka maal aa gaya, late aaya"* — adds the delivered stock back into inventory and updates that supplier's punctuality score for future orders.
+
+## More voice phrases to try
+
+| Scenario | Example spoken input (Hindi / Marathi / Hinglish) | What StockBolo does |
+|---|---|---|
+| **Count with fractions** | *"Aata dedh kilo bacha, ghee aadha kilo, cheeni khatam"* | Reads back `1.5 kg`, `0.5 kg`, `0`, then asks *"Sahi hai?"* |
+| **Marathi stock update** | *"Kanda paanch kilo baki aahe, batata khatam"* | Maps *kanda* → onion and *batata* → potato, reads back before saving |
+| **Mid-reply correction** | *"Nahi nahi, paneer teen kilo, baaki sahi"* | Stops audio immediately, updates paneer to `3 kg`, saves confirmed items |
+| **Single-item check** | *"Doodh kitna bacha hai?"* | Calls `get_stock` and replies with the current litre count |
+| **Low-stock & supplier check** | *"Kya kya kam hai? Jaldi kaun bhejega?"* | Calls `get_low_stock` and `compare_suppliers` (including delivery time & score) |
+| **Draft & approve** | *"Haan, Sharma ko draft karo"* → *"Haan, bhej do"* (or *"Ho, pathva"*) | Drafts pending PO, records owner's exact approval words, builds WhatsApp preview |
+| **Delivery logging** | *"Patil ka maal aa gaya, time pe"* | Adds ordered quantities to stock and records an on-time delivery |
+
 ## Try it in 30 seconds
 
-Open **[stockbolo.vercel.app](https://stockbolo.vercel.app)** in Chrome, tap the mascot, allow the mic. Hold the mascot (or Space) and say:
+Open **[stockbolo.com](https://stockbolo.com)** (or **[stockbolo.vercel.app](https://stockbolo.vercel.app)**) in Chrome, tap the mascot, and allow the mic. Hold the mascot (or `Space`) and say:
 
 1. **"Paneer 2 kilo bacha, doodh khatam, tamatar 5 kilo"** → it reads the counts back.
 2. **"Nahi, paneer 3 kilo"**, then **"Haan"** → stock updates, doodh turns red, it recommends a supplier.
