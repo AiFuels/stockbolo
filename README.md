@@ -9,7 +9,7 @@
 **Voice-first kitchen inventory, low-stock alerts, and WhatsApp supplier ordering** for café and restaurant kitchens — in **Hindi, Marathi, and Hinglish**, powered by **Gemini Live**.
 
 [![Live demo](https://img.shields.io/badge/Live_demo-stockbolo.com-FFB23F?style=for-the-badge)](https://stockbolo.com)
-[![Vercel mirror](https://img.shields.io/badge/Vercel-stockbolo.vercel.app-140F08?style=for-the-badge)](https://stockbolo.vercel.app)
+![Cloud Run](https://img.shields.io/badge/Cloud_Run-4285F4?style=for-the-badge&logo=googlecloud&logoColor=white)
 ![Gemini Live](https://img.shields.io/badge/Gemini_Live-native_audio-4285F4?style=for-the-badge&logo=googlegemini&logoColor=white)
 ![Vertex AI](https://img.shields.io/badge/Vertex_AI-4285F4?style=for-the-badge&logo=googlecloud&logoColor=white)
 ![Google Cloud](https://img.shields.io/badge/Google_Cloud-34A853?style=for-the-badge&logo=googlecloud&logoColor=white)
@@ -27,7 +27,7 @@
 
 - **Café, restaurant, bakery, and cloud-kitchen teams:** Speak closing stock counts hands-free in Hindi, Marathi, or Hinglish instead of typing into spreadsheets after a long shift.
 - **Kitchen owners and managers:** Catch low-stock items early, compare suppliers on both price and on-time delivery history, and keep a strict approval gate before any WhatsApp order is sent.
-- **Voice AI and Gemini Live developers:** A working reference for Vertex AI native audio streaming, push-to-talk interruption handling in noisy rooms, ticket-gated Cloudflare Worker proxying, and idempotent function calling with human-in-the-loop approval.
+- **Voice AI and Gemini Live developers:** A working reference for Vertex AI native audio streaming, always-on listening with interruptions in noisy rooms, a ticket-gated Live proxy on Cloud Run, and idempotent function calling with human-in-the-loop approval.
 
 ## How it works
 
@@ -74,7 +74,7 @@ How [stockbolo.com](https://stockbolo.com) fits real day-to-day kitchen workflow
 
 ## Try it in 30 seconds
 
-Open **[stockbolo.com](https://stockbolo.com)** (or **[stockbolo.vercel.app](https://stockbolo.vercel.app)**) in Chrome, tap the mascot, and allow the mic. Hold the mascot (or `Space`) and say:
+Open **[stockbolo.com](https://stockbolo.com)** in Chrome or Safari, tap the mascot, and allow the mic. It listens all the time, so just speak:
 
 1. **"Paneer 2 kilo bacha, doodh khatam, tamatar 5 kilo"** → it reads the counts back.
 2. **"Nahi, paneer 3 kilo"**, then **"Haan"** → stock updates, doodh turns red, it recommends a supplier.
@@ -88,14 +88,15 @@ Turn on **Kitchen noise** to see that clatter never triggers it. **Reset** resto
 
 ```mermaid
 flowchart LR
-  mic["🎙️ Browser mic<br/>push-to-talk, 16 kHz"] -->|POST| api["App server<br/>/api/token (Vercel)"]
-  api -->|"signed 2-min ticket"| mic
-  mic <==>|"WebSocket + ticket"| proxy["Live proxy<br/>Cloudflare Worker<br/>holds service-account key"]
-  proxy <==> gemini["Gemini Live<br/>native audio<br/>on Vertex AI"]
+  mic["🎙️ Browser mic<br/>always on, 16 kHz"] -->|"POST /api/token"| run["Cloud Run service<br/>app, /owner, /api, Live proxy"]
+  run -->|"signed 2-min ticket"| mic
+  mic <==>|"WebSocket + ticket"| run
+  run <==>|"service identity, no key file"| gemini["Gemini Live<br/>native audio<br/>on Vertex AI"]
   gemini -->|function calls| tools["Tools in the browser<br/>stock · suppliers · orders"]
   tools --> gate{"Owner<br/>approved?"}
   gate -->|yes| wa["📲 WhatsApp order<br/>(preview, mocked)"]
   gate -->|no| refused["Refused"]
+  run --> fs[("Firestore<br/>cafés, team, orders")]
 ```
 
 The browser never holds a Google credential, and the proxy pins the model.
@@ -167,30 +168,22 @@ GEMINI_API_KEY=your-key npm run dev     # http://localhost:5173
 
 That uses the Gemini API directly. For the Vertex AI path, deploy the Worker in `proxy/` to Cloudflare and set the variables below.
 
-Code map: `src/live.ts` (Live session, tools, prompt) · `src/store.ts` (data, tools, approval gate) · `src/audio.ts` (mic, playback, noise) · `src/main.ts` (UI) · `api/token.ts` (tickets) · `proxy/` (Vertex relay).
+Code map: `src/live.ts` (Live session, tools, prompt) · `src/store.ts` (data, tools, approval gate) · `src/audio.ts` (mic, playback, noise) · `src/main.ts` (UI) · `api/` (tickets, accounts) · `server/server.mjs` (Cloud Run server and Live proxy).
 
 </details>
 
 <details>
 <summary><b>Environment variables</b></summary>
 
-**Web app (Vercel)**
+Everything runs as one Cloud Run service (`stockbolo`, project `aifuels-labs`, `us-central1`) under the `bhandar-app` service account, so Vertex AI and Firestore need no key file. Secrets live in Infisical (folder `/stockbolo`) and `scripts/deploy-gcp.sh` passes them in at deploy time.
 
 | Variable | Purpose |
 |---|---|
-| `LIVE_BACKEND` | `vertex` (via proxy) or `gemini` (direct, default) |
-| `GEMINI_API_KEY` | Gemini API key, only for the `gemini` backend |
-| `LIVE_PROXY_URL` | URL of the Cloudflare Worker, for `vertex` |
-| `TICKET_SECRET` | Shared secret for signing tickets; same value on the Worker |
-| `LIVE_MODEL` | Optional model override |
-
-**Proxy (Cloudflare Worker)**
-
-| Variable | Purpose |
-|---|---|
-| `GCP_SA_KEY` | Secret: service-account JSON with the Vertex AI User role |
-| `TICKET_SECRET` | Secret: same as the web app |
-| `GCP_PROJECT`, `GCP_REGION`, `LIVE_MODEL`, `CREDIT_BUDGET` | Plain settings in `proxy/wrangler.toml` |
+| `TICKET_SECRET` | Signs the short-lived Live tickets |
+| `GOOGLE_CLIENT_ID` | Google sign-in for /owner and /admin |
+| `ADMIN_EMAILS` | Who can open /admin |
+| `VITE_GMAPS_KEY` | Maps key baked into the frontend (referrer-restricted) |
+| `GCP_PROJECT`, `GCP_REGION`, `LIVE_MODEL` | Plain settings |
 
 </details>
 

@@ -1,6 +1,6 @@
 # StockBolo — demo video script
 
-- **Prototype:** https://stockbolo.vercel.app
+- **Prototype:** https://stockbolo.com
 - Brief, build journey and deck live in `../submission/`.
 
 ## Demo video script (90 seconds)
