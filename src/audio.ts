@@ -12,9 +12,9 @@ class Capture extends AudioWorkletProcessor {
       if (this.pos >= this.ratio) { this.pos -= this.ratio; this.buf.push(ch[i]); }
     }
     if (this.buf.length >= 1600) { // 100 ms chunks
-      const out = new Int16Array(this.buf.length);
-      for (let i = 0; i < this.buf.length; i++) { const s = Math.max(-1, Math.min(1, this.buf[i])); out[i] = s < 0 ? s * 0x8000 : s * 0x7fff; }
-      this.port.postMessage(out.buffer, [out.buffer]);
+      const out = new Int16Array(this.buf.length); let peak = 0;
+      for (let i = 0; i < this.buf.length; i++) { const s = Math.max(-1, Math.min(1, this.buf[i])); const a = s < 0 ? -s : s; if (a > peak) peak = a; out[i] = s < 0 ? s * 0x8000 : s * 0x7fff; }
+      this.port.postMessage({ pcm: out.buffer, peak }, [out.buffer]);
       this.buf = [];
     }
     return true;
@@ -31,7 +31,7 @@ export function b64(buf: ArrayBuffer) {
 export class Mic {
   ctx?: AudioContext; node?: AudioWorkletNode; stream?: MediaStream; analyser?: AnalyserNode;
   live = false;
-  onChunk: (b64pcm: string) => void = () => {};
+  onChunk: (b64pcm: string, peak: number) => void = () => {};
   async init() {
     if (this.ctx) return;
     this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
@@ -40,7 +40,7 @@ export class Mic {
     const src = this.ctx.createMediaStreamSource(this.stream);
     this.analyser = this.ctx.createAnalyser(); this.analyser.fftSize = 1024;
     this.node = new AudioWorkletNode(this.ctx, 'capture');
-    this.node.port.onmessage = (e) => { if (this.live) this.onChunk(b64(e.data)); };
+    this.node.port.onmessage = (e) => { if (this.live) this.onChunk(b64(e.data.pcm), e.data.peak); };
     src.connect(this.analyser); src.connect(this.node);
   }
 }
@@ -62,6 +62,8 @@ export class Speaker {
     this.sources.add(src); src.onended = () => this.sources.delete(src);
   }
   get speaking() { return this.next > this.ctx.currentTime; }
+  // true while the agent is talking and for a short echo tail after it stops
+  get echoing() { return this.next + 0.35 > this.ctx.currentTime && this.next > 0; }
   stop() { this.sources.forEach((s) => { try { s.stop(); } catch {} }); this.sources.clear(); this.next = 0; }
 }
 

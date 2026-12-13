@@ -49,7 +49,7 @@ DELIVERY:
 
 Always use the tools for numbers; never invent stock, prices or punctuality. Tools are safe to call again if you were interrupted. Start the very first reply of the session with a 1-line greeting like "Namaste! Stock bolo, main likh leta hoon."`;
 
-export const AUTO_NOTE = `\n\nHANDS-FREE MODE: the microphone is always on in a loud kitchen. Ignore clatter, background chatter and speech that is clearly not meant for you; if you are unsure whether something was for you, stay silent. Keep replies extra short.`;
+export const AUTO_NOTE = `\n\nHANDS-FREE MODE: the microphone is always on in a loud kitchen. Ignore clatter, background chatter and speech that is clearly not meant for you; if you are unsure whether something was for you, stay silent. Keep replies extra short. Never answer a single stray syllable or noise fragment, and never repeat an answer you just gave.`;
 
 type Handlers = {
   status: (s: 'offline' | 'connecting' | 'live' | 'error', detail?: string) => void;

@@ -73,7 +73,9 @@ const agent = new Agent({
 
 // ---------------- talk modes: push-to-talk or always on ----------------
 const ptt = $('ptt'); const pttLabel = $('pttLabel'); const hint = $('hint');
-let talking = false, muted = false;
+let talking = false, muted = false, gatedUntil = 0;
+const BARGE_IN = 0.3;
+const SILENCE = btoa(String.fromCharCode(...new Uint8Array(3200))); // 100 ms of 16 kHz silence keeps the voice detector's clock running
 let mode: 'ptt' | 'auto' = (localStorage.getItem('bhandar-mode') as any) || 'ptt';
 type PttState = 'idle' | 'connecting' | 'ready' | 'talking' | 'auto' | 'muted';
 function setPtt(st: 'idle' | 'connecting' | 'ready' | 'talking') {
@@ -97,7 +99,13 @@ async function startShift() {
     speaker = speaker || new Speaker();
     speaker.ctx.resume();
     await mic.init();
-    mic.onChunk = (b) => agent.audio(b);
+    // Always-on echo gate: while the agent's own voice is coming out of the speaker, only clearly
+    // louder, close-up speech gets through (a barge-in); quieter sound is its own echo or the kitchen.
+    mic.onChunk = (b, peak) => {
+      if (mode === 'auto' && speaker?.echoing && peak < BARGE_IN) { gatedUntil = performance.now() + 250; agent.audio(SILENCE); return; }
+      if (mode === 'auto' && performance.now() < gatedUntil && peak < BARGE_IN) { agent.audio(SILENCE); return; }
+      agent.audio(b);
+    };
     agent.mode = mode;
     await agent.connect();
     sysNote(`Shift started · Gemini Live connected · ${mode === 'auto' ? 'always on' : 'push-to-talk'}`);
@@ -260,7 +268,8 @@ function renderOrders(s: State) {
   $('pendingCount').textContent = pending ? String(pending) : '';
   const el = $('tab-orders');
   if (!s.orders.length) { el.innerHTML = `<div class="blank"><div class="ic">✓</div><b>No orders yet</b><p>When stock runs low, Bhandar drafts an order here. Nothing goes to a supplier until you approve.</p></div>`; return; }
-  el.innerHTML = s.orders.map((o) => {
+  el.querySelector('.blank')?.remove();
+  const html = s.orders.map((o) => {
     const sup = s.suppliers.find((x) => x.id === o.supplier)!;
     const idx = STEPS.findIndex(([k]) => k === o.status);
     return `<article class="order ${o.status}" data-id="${o.id}">
@@ -274,8 +283,21 @@ function renderOrders(s: State) {
       ${o.status === 'placed' ? `<div class="deliv"><span>Delivery arrived?</span><div><button class="late" data-act="late">Late</button><button class="ontime" data-act="ontime">On time</button></div></div>` : ''}
       ${o.status === 'delivered' ? `<div class="done-note ${o.onTime ? 'ok' : 'bad'}">${o.onTime ? 'Delivered on time' : 'Delivered late'} · punctuality record updated</div>` : ''}
     </article>`;
-  }).join('');
+  });
+  // Patch instead of re-rendering: only cards whose content changed are replaced, so nothing flickers.
+  const want = new Set(s.orders.map((o) => o.id));
+  el.querySelectorAll('article.order').forEach((a) => { if (!want.has((a as HTMLElement).dataset.id!)) a.remove(); });
+  s.orders.forEach((o, k) => {
+    const cur = el.querySelector(`article.order[data-id="${o.id}"]`) as HTMLElement | null;
+    if (cur && orderHtml.get(o.id) === html[k]) { if (el.children[k] !== cur) el.insertBefore(cur, el.children[k] || null); return; }
+    const t = document.createElement('template'); t.innerHTML = html[k].trim();
+    const node = t.content.firstElementChild as HTMLElement;
+    if (!cur) node.classList.add('new');
+    if (cur) cur.replaceWith(node); else el.insertBefore(node, el.children[k] || null);
+    orderHtml.set(o.id, html[k]);
+  });
 }
+const orderHtml = new Map<string, string>();
 const waFormat = (t: string) => esc(t).replace(/\*(.+?)\*/g, '<b>$1</b>').replace(/\n/g, '<br>');
 
 let map: L.Map | undefined;
@@ -408,7 +430,7 @@ $('noise').addEventListener('click', () => {
   b.setAttribute('aria-pressed', String(on)); on ? noise.start() : noise.stop();
   document.body.classList.toggle('noisy', on);
 });
-$('reset').addEventListener('click', () => { if (confirm('Reset stock, orders and supplier records to the starting demo data?')) { prevQty.clear(); $('stockList').innerHTML = ''; $('stockCards').innerHTML = ''; resetDemo(); tEl.innerHTML = ''; cur = null; sysNote('Demo kitchen reset'); } });
+$('reset').addEventListener('click', () => { if (confirm('Reset stock, orders and supplier records to the starting demo data?')) { prevQty.clear(); orderHtml.clear(); $('tab-orders').innerHTML = ''; $('stockList').innerHTML = ''; $('stockCards').innerHTML = ''; resetDemo(); tEl.innerHTML = ''; cur = null; sysNote('Demo kitchen reset'); } });
 let toastT = 0;
 function toast(msg: string, kind = '') {
   const t = $('toast'); t.textContent = msg; t.className = `toast show ${kind}`;
