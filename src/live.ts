@@ -1,10 +1,9 @@
 // Gemini Live session: push-to-talk audio in, native audio out, function calls run against the store.
-import { GoogleGenAI, Modality, Type, type Session, type LiveServerMessage, type FunctionDeclaration } from '@google/genai';
 import { tools } from './store';
 
-const S = Type.STRING, N = Type.NUMBER, B = Type.BOOLEAN, O = Type.OBJECT, A = Type.ARRAY;
+const S = 'STRING', N = 'NUMBER', B = 'BOOLEAN', O = 'OBJECT', A = 'ARRAY';
 
-export const declarations: FunctionDeclaration[] = [
+export const declarations: any[] = [
   { name: 'get_stock', description: 'Read current stock. Optionally one item (Hindi/Marathi/English name all fine).', parameters: { type: O, properties: { item: { type: S } } } },
   { name: 'update_stock', description: 'Write counted stock (absolute quantities, not deltas). Only call AFTER reading the counts back to the cook and hearing a yes; set read_back_confirmed=true. Safe to repeat.',
     parameters: { type: O, required: ['updates', 'read_back_confirmed'], properties: {
@@ -58,8 +57,10 @@ type Handlers = {
   toolEvent: (name: string, args: any, result: any) => void;
 };
 
+// A small Gemini Live client over the raw WebSocket protocol. The same messages work against the
+// Gemini API (ephemeral token) and Vertex AI (through our proxy), so the backend is a server setting.
 export class Agent {
-  session?: Session; model = ''; resumeHandle?: string; closing = false; connected = false;
+  ws?: WebSocket; model = ''; backend = ''; resumeHandle?: string; closing = false; connected = false;
   constructor(private h: Handlers) {}
 
   async connect() {
@@ -67,40 +68,44 @@ export class Agent {
     this.h.status('connecting');
     const r = await fetch('/api/token', { method: 'POST' });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok || !j.token) { this.h.status('error', j.error || `token ${r.status}`); throw new Error(j.error || 'token failed'); }
-    this.model = j.model;
-    const ai = new GoogleGenAI({ apiKey: j.token, httpOptions: { apiVersion: 'v1alpha' } });
-    this.session = await ai.live.connect({
-      model: j.model,
-      config: {
-        responseModalities: [Modality.AUDIO],
-        systemInstruction: SYSTEM,
+    if (!r.ok || !j.url) { this.h.status('error', j.error || `token ${r.status}`); throw new Error(j.error || 'token failed'); }
+    this.model = j.model; this.backend = j.backend;
+    await new Promise<void>((resolve, reject) => {
+      const ws = new WebSocket(j.url);
+      this.ws = ws;
+      let ready = false;
+      ws.onopen = () => ws.send(JSON.stringify({ setup: {
+        model: j.model,
+        generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } } },
+        systemInstruction: { parts: [{ text: SYSTEM }] },
         tools: [{ functionDeclarations: declarations }],
-        inputAudioTranscription: {},
-        outputAudioTranscription: {},
         // Push-to-talk: we mark the start and end of speech ourselves, so clattering pans never "interrupt".
         realtimeInputConfig: { automaticActivityDetection: { disabled: true } },
-        speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } },
+        inputAudioTranscription: {},
+        outputAudioTranscription: {},
         sessionResumption: this.resumeHandle ? { handle: this.resumeHandle } : {},
         contextWindowCompression: { slidingWindow: {} },
-      },
-      callbacks: {
-        onopen: () => {},
-        onmessage: (m) => this.onMessage(m),
-        onerror: (e: any) => this.h.status('error', e?.message || 'connection error'),
-        onclose: (e: any) => {
-          this.connected = false;
-          if (this.closing) { this.h.status('offline'); return; }
-          if (e?.code === 1000 || this.resumeHandle) { this.h.status('connecting', 'reconnecting…'); setTimeout(() => this.connect().catch(() => {}), 400); }
-          else this.h.status('error', e?.reason || `closed (${e?.code})`);
-        },
-      },
+      } }));
+      ws.onmessage = async (ev) => {
+        const text = typeof ev.data === 'string' ? ev.data : await (ev.data as Blob).text();
+        let m: any; try { m = JSON.parse(text); } catch { return; }
+        if (m.setupComplete !== undefined && !ready) { ready = true; this.connected = true; this.h.status('live', `${this.model} · ${this.backend}`); resolve(); return; }
+        this.onMessage(m);
+      };
+      ws.onerror = () => { if (!ready) { this.h.status('error', 'Could not reach Gemini Live'); reject(new Error('ws error')); } };
+      ws.onclose = (e) => {
+        const wasReady = ready; this.connected = false;
+        if (!wasReady) { this.h.status('error', e.reason || `Live closed (${e.code})`); reject(new Error(e.reason || 'closed')); return; }
+        if (this.closing) { this.h.status('offline'); return; }
+        if (this.resumeHandle || e.code === 1000) { this.h.status('connecting', 'Reconnecting…'); setTimeout(() => this.connect().catch(() => {}), 400); }
+        else this.h.status('error', e.reason || `closed (${e.code})`);
+      };
     });
-    this.connected = true;
-    this.h.status('live', this.model);
   }
 
-  private onMessage(m: LiveServerMessage) {
+  private send(o: any) { if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(o)); }
+
+  private onMessage(m: any) {
     if (m.sessionResumptionUpdate?.resumable && m.sessionResumptionUpdate.newHandle) this.resumeHandle = m.sessionResumptionUpdate.newHandle;
     const sc = m.serverContent;
     if (sc?.inputTranscription?.text) this.h.inText(sc.inputTranscription.text);
@@ -109,20 +114,20 @@ export class Agent {
     if (sc?.interrupted) this.h.interrupted();
     if (sc?.turnComplete) this.h.turnDone();
     if (m.toolCall?.functionCalls?.length) {
-      const responses = m.toolCall.functionCalls.map((fc) => {
+      const functionResponses = m.toolCall.functionCalls.map((fc: any) => {
         let result: any;
-        try { result = (tools as any)[fc.name!]?.(fc.args || {}) ?? { ok: false, error: 'unknown tool' }; }
+        try { result = (tools as any)[fc.name]?.(fc.args || {}) ?? { ok: false, error: 'unknown tool' }; }
         catch (e: any) { result = { ok: false, error: String(e?.message || e) }; }
-        this.h.toolEvent(fc.name!, fc.args, result);
+        this.h.toolEvent(fc.name, fc.args, result);
         return { id: fc.id, name: fc.name, response: result };
       });
-      this.session?.sendToolResponse({ functionResponses: responses });
+      this.send({ toolResponse: { functionResponses } });
     }
   }
 
-  startTalking() { this.session?.sendRealtimeInput({ activityStart: {} }); }
-  audio(b64: string) { this.session?.sendRealtimeInput({ audio: { data: b64, mimeType: 'audio/pcm;rate=16000' } }); }
-  stopTalking() { this.session?.sendRealtimeInput({ activityEnd: {} }); }
-  note(text: string) { this.session?.sendClientContent({ turns: [{ role: 'user', parts: [{ text }] }], turnComplete: true }); }
-  close() { this.closing = true; this.resumeHandle = undefined; this.session?.close(); }
+  startTalking() { this.send({ realtimeInput: { activityStart: {} } }); }
+  audio(b64: string) { this.send({ realtimeInput: { audio: { data: b64, mimeType: 'audio/pcm;rate=16000' } } }); }
+  stopTalking() { this.send({ realtimeInput: { activityEnd: {} } }); }
+  note(text: string) { this.send({ clientContent: { turns: [{ role: 'user', parts: [{ text }] }], turnComplete: true } }); }
+  close() { this.closing = true; this.resumeHandle = undefined; this.ws?.close(); }
 }

@@ -42,7 +42,7 @@ function setStatus(s: string, detail?: string) {
   if (s === 'live') setPtt('ready');
   if (s === 'offline') setPtt('idle');
 }
-const shortModel = (m?: string) => (m || '').replace(/^models\//, '').replace('-preview', '').replace('gemini-', 'Gemini ');
+const shortModel = (m?: string) => (m || '').replace(/^models\//, '').replace(/-preview(-\d\d-\d{4})?/, '').replace('gemini-', 'Gemini ');
 function setLatency(ms: number) {
   const el = $('latency'); el.querySelector('span')!.textContent = `${ms} ms to first word`;
   el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');

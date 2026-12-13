@@ -1,0 +1,10 @@
+name = "bhandar-live"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[vars]
+GCP_PROJECT = "aifuels-labs"
+GCP_REGION = "us-central1"
+LIVE_MODEL = "gemini-live-2.5-flash-native-audio"
+# Secrets: GCP_SA_KEY (service-account JSON), TICKET_SECRET (shared with the Vercel /api/token endpoint)

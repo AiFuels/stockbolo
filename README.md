@@ -22,26 +22,26 @@ Closing stock in a small Indian café kitchen is done on paper at the end of a 1
 ## Architecture
 
 ```
- Browser (kitchen tablet)                                 Vercel
- ┌─────────────────────────────────────────┐   POST   ┌──────────────────────┐
- │ Push-to-talk ─ mic 16 kHz PCM (worklet) │ ───────► │ /api/token           │
- │ Gemini Live WebSocket (ephemeral token) │ ◄─────── │ mints single-use     │
- │   audio in  → native audio out 24 kHz   │  token   │ Gemini Live token    │
- │   transcripts both ways                 │          │ (API key stays here) │
- │   function calls → tools (store.ts)     │          └──────────────────────┘
- │ Stock · Approvals · Suppliers · Log UI  │
- │ localStorage + BroadcastChannel         │
- └─────────────────────────────────────────┘
+ Browser (kitchen tablet)            Vercel                 Cloudflare Worker        Google Cloud
+ ┌───────────────────────────┐ POST ┌────────────────┐     ┌──────────────────┐     ┌─────────────────┐
+ │ Push-to-talk, 16 kHz mic  │ ───► │ /api/token     │     │ bhandar-live     │     │ Vertex AI       │
+ │ Live WebSocket            │ ◄─── │ signed 2-min   │     │ holds the        │ ──► │ Gemini Live     │
+ │  audio in → audio out     │      │ ticket         │     │ service-account  │ ◄── │ native audio    │
+ │  transcripts both ways    │      └────────────────┘     │ key, pins model  │     │ (aifuels-labs)  │
+ │  function calls → tools   │ ═══════ WebSocket ════════► │                  │     └─────────────────┘
+ │ Stock·Approvals·Suppliers │                             └──────────────────┘
+ │ localStorage + Broadcast  │
+ └───────────────────────────┘
 ```
 
-- **Model:** Gemini Live native-audio (`gemini-2.5-flash-native-audio-preview-12-2025` by default; set `LIVE_MODEL` to change). Audio in, audio out, with input and output transcription and function calling in the same session.
-- **Ephemeral tokens:** the server mints a single-use token (`authTokens.create`, 30-minute expiry, 2 minutes to open the session, locked to the model). The browser connects straight to Gemini Live with it; the API key never reaches the client.
+- **Gemini on Google Cloud:** Gemini Live runs on **Vertex AI** in the `aifuels-labs` project. Vertex Live has no browser tokens, so a small **Cloudflare Worker** (`proxy/`) holds the service-account key, gets Google access tokens, opens the Vertex Live WebSocket and relays messages. It sets the model itself, so a browser can't pick another one.
+- **No credentials in the browser:** `/api/token` hands out an HMAC-signed ticket valid for 2 minutes; the Worker refuses connections without one.
+- **Gemini API fallback:** with `LIVE_BACKEND=gemini`, `/api/token` mints a single-use Gemini API ephemeral token instead and the browser connects straight to Gemini Live. The browser speaks the same Live protocol either way (`src/live.ts`, no SDK).
+- **Model:** a Gemini Live native-audio model (`LIVE_MODEL`). Audio in, audio out, input and output transcription and function calling in one session.
 - **Session resumption and context compression** are on, so a long shift survives reconnects.
 - **State:** a small store in the browser (`src/store.ts`), saved in `localStorage` and synced between tabs with `BroadcastChannel`, so every visitor gets their own demo kitchen and a manager tab stays in sync with the kitchen tab. *Reset* restores the demo data. A production version would move the same store behind an API.
 - **Latency badge:** time from releasing the talk button to the first audio chunk of the reply.
 - **Kitchen noise toggle:** a synthetic kitchen (exhaust hood rumble, tawa sizzle, steel clatter) generated with Web Audio, for demoing in a quiet room.
-
-> Platform note: this prototype uses the **Gemini API** (Google AI Studio key) for Gemini Live because browser ephemeral tokens are a Gemini API feature. The same Live session config runs on a Vertex AI Live native-audio model on Google Cloud through a server-side WebSocket proxy; that is the path for an enterprise deployment.
 
 ## Tools (Gemini function calling)
 
@@ -80,11 +80,14 @@ Open in Chrome, tap **Start shift**, allow the microphone, then hold the button 
 4. Tap **Approve & send on WhatsApp** (or say "haan, bhej do") → WhatsApp preview
 5. "Sharma ka maal aa gaya, late aaya" (or tap **Late**) → punctuality drops, next recommendation changes
 
-Deploy: any Node host that serves `dist/` and runs `api/token.ts`; on Vercel set `GEMINI_API_KEY` (and optionally `LIVE_MODEL`).
+**Vertex AI backend (production):** deploy the Worker in `proxy/` to Cloudflare, and give it two secrets: `GCP_SA_KEY` (a service-account JSON with the Vertex AI User role) and `TICKET_SECRET`. Project, region and model are in `proxy/wrangler.toml`. On the web app set `LIVE_BACKEND=vertex`, `LIVE_PROXY_URL` (the Worker URL) and the same `TICKET_SECRET`.
+
+**Gemini API backend:** set only `GEMINI_API_KEY` (optionally `LIVE_MODEL`).
 
 ## Code map
 
-- `api/token.ts` — ephemeral token endpoint
+- `api/token.ts` — proxy ticket / ephemeral token endpoint
+- `proxy/` — Cloudflare Worker relaying Gemini Live on Vertex AI
 - `src/live.ts` — Gemini Live session, tool declarations, system prompt
 - `src/store.ts` — data, tools, idempotency, approval gate
 - `src/audio.ts` — mic worklet, audio playback, kitchen noise
