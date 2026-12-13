@@ -71,7 +71,7 @@ export class Speaker {
 export class KitchenNoise {
   // Simulated kitchen, played through the speakers only (never mixed into the mic stream):
   // exhaust hum, tawa sizzle, tadka bursts, utensil clangs, a pressure-cooker whistle and staff chatter.
-  // Chatter clips are generated with macOS text-to-speech (public/noise/c1-c10.m4a), so no third-party audio.
+  // Chatter clips are generated with macOS text-to-speech (public/noise/c1-c18.m4a), so no third-party audio.
   ctx?: AudioContext; master?: GainNode; timers: number[] = []; on = false; volume = 0.8;
   private clips: AudioBuffer[] = [];
   setVolume(v: number) { this.volume = v; if (this.ctx && this.master && this.on) this.master.gain.setTargetAtTime(v * 1.6, this.ctx.currentTime, 0.1); }
@@ -135,20 +135,33 @@ export class KitchenNoise {
     this.later(whistle, 6000, 12000);
 
     if (!this.clips.length) {
-      this.clips = (await Promise.all(Array.from({ length: 10 }, (_, i) => fetch(`/noise/c${i + 1}.m4a`).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).catch(() => null)))).filter(Boolean) as AudioBuffer[];
+      this.clips = (await Promise.all(Array.from({ length: 18 }, (_, i) => fetch(`/noise/c${i + 1}.m4a`).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).catch(() => null)))).filter(Boolean) as AudioBuffer[];
     }
-    const chatter = () => {   // staff calling orders across the kitchen: varied pitch, slightly muffled, panned
-      if (this.clips.length) {
-        const s = ctx.createBufferSource(); s.buffer = this.clips[Math.floor(Math.random() * this.clips.length)];
-        s.playbackRate.value = 0.88 + Math.random() * 0.24;
-        const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 2600 + Math.random() * 1500;
-        const g = ctx.createGain(); g.gain.value = 0.22 + Math.random() * 0.2;
-        const p = ctx.createStereoPanner(); p.pan.value = Math.random() * 1.6 - 0.8;
-        s.connect(f).connect(g).connect(p).connect(master); s.start();
-      }
-      this.later(chatter, 1500, 5000);
+    // Several staff talking at once: each "person" is its own stream with its own voice pitch,
+    // position and loudness that drifts; now and then someone raises their voice, then drops back.
+    const person = (k: number) => {
+      const pan = ctx.createStereoPanner(); pan.pan.value = -0.85 + k * 0.45 + Math.random() * 0.2;
+      const level = ctx.createGain(); level.gain.value = 0.25; level.connect(pan).connect(master);
+      const pitch = 0.82 + Math.random() * 0.36;
+      const drift = () => {   // loudness rises and falls
+        const t = ctx.currentTime, shout = Math.random() < 0.18;
+        level.gain.setTargetAtTime(shout ? 0.75 + Math.random() * 0.3 : 0.12 + Math.random() * 0.25, t, shout ? 0.15 : 0.8);
+        this.later(drift, shout ? 1200 : 2000, shout ? 2500 : 6000);
+      };
+      const speak = () => {
+        if (this.clips.length) {
+          const src = ctx.createBufferSource(); src.buffer = this.clips[Math.floor(Math.random() * this.clips.length)];
+          const t = ctx.currentTime; const r = pitch * (0.94 + Math.random() * 0.12);
+          src.playbackRate.setValueAtTime(r, t);                       // pitch wanders within a line
+          src.playbackRate.linearRampToValueAtTime(r * (0.93 + Math.random() * 0.14), t + 1.5);
+          const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 2200 + Math.random() * 2000;
+          src.connect(f).connect(level); src.start();
+          this.later(speak, (src.buffer!.duration / r) * 1000 * (0.7 + Math.random() * 0.5), (src.buffer!.duration / r) * 1000 + 3000);
+        } else this.later(speak, 1000, 2000);
+      };
+      drift(); this.later(speak, k * 700, k * 700 + 1500);
     };
-    chatter(); this.later(chatter, 800, 2000);
+    for (let k = 0; k < 4; k++) person(k);
   }
   stop() {
     this.on = false; this.timers.forEach(clearTimeout); this.timers = [];

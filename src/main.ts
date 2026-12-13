@@ -73,19 +73,15 @@ const ptt = $('ptt'); const pttLabel = $('pttLabel'); const hint = $('hint');
 let talking = false, muted = false, gatedUntil = 0;
 const BARGE_IN = 0.3;
 const SILENCE = btoa(String.fromCharCode(...new Uint8Array(3200))); // 100 ms of 16 kHz silence keeps the voice detector's clock running
-let mode: 'ptt' | 'auto' = (localStorage.getItem('bhandar-mode') as any) || 'ptt';
+let mode = 'auto' as 'ptt' | 'auto'; // always on: push-to-talk removed
 type PttState = 'idle' | 'connecting' | 'ready' | 'talking' | 'auto' | 'muted';
 function setPtt(st: 'idle' | 'connecting' | 'ready' | 'talking') {
   const s2: PttState = st === 'ready' && mode === 'auto' ? (muted ? 'muted' : 'auto') : st;
   ptt.dataset.state = s2;
-  pttLabel.textContent = { idle: 'Tap to start', connecting: 'Connecting…', ready: 'Hold to talk', talking: 'Listening…', auto: 'Listening', muted: 'Muted' }[s2];
-  hint.textContent = { idle: 'Tap the mascot to start', connecting: 'Opening Gemini Live…', ready: 'Hold the mascot to talk', talking: 'Release when done', auto: 'Always on · just talk', muted: 'Muted · tap the mascot' }[s2];
-  document.querySelector('.keyhint')!.innerHTML = mode === 'auto'
-    ? 'Always listening. Tap the mascot to mute.'
-    : 'Hold the mascot or <kbd>Space</kbd> and speak.';
+  pttLabel.textContent = { idle: 'Tap to start', connecting: 'Connecting…', ready: 'Listening', talking: 'Listening…', auto: 'Listening', muted: 'Muted' }[s2];
+  hint.textContent = { idle: 'Tap the mascot to start', connecting: 'Opening Gemini Live…', ready: 'Just talk', talking: 'Just talk', auto: 'Listening · just talk', muted: 'Muted · tap the mascot to listen' }[s2];
 }
 function applyMode() {
-  document.querySelectorAll('#modeSwitch button').forEach((b) => b.classList.toggle('on', (b as HTMLElement).dataset.mode === mode));
   mic.live = agent.connected && mode === 'auto' && !muted;
   if (mic.live) waitingFirstAudio = true;
   setPtt(agent.connected ? 'ready' : 'idle');
@@ -105,21 +101,13 @@ async function startShift() {
     };
     agent.mode = mode;
     await agent.connect();
-    sysNote(`Shift started · Gemini Live connected · ${mode === 'auto' ? 'always on' : 'push-to-talk'}`);
+    sysNote('Shift started · Gemini Live connected · listening');
     applyMode();
   } catch (e: any) {
     setPtt('idle');
     if (String(e?.name) === 'NotAllowedError') toast('Microphone permission is needed', 'bad');
   }
 }
-$('modeSwitch').addEventListener('click', async (e) => {
-  const b = (e.target as HTMLElement).closest('button'); if (!b) return;
-  const m = b.dataset.mode as 'ptt' | 'auto'; if (m === mode) return;
-  mode = m; localStorage.setItem('bhandar-mode', m); muted = false; talking = false;
-  mic.live = false; speaker?.stop();
-  applyMode();
-  if (agent.connected) { setPtt('connecting'); await agent.setMode(m).catch(() => {}); sysNote(m === 'auto' ? 'Switched to always on' : 'Switched to push-to-talk'); applyMode(); }
-});
 function down() {
   if (!agent.connected) { if (ptt.dataset.state === 'idle') startShift(); return; }
   if (mode === 'auto') { muted = !muted; mic.live = !muted; setPtt('ready'); return; }
@@ -245,9 +233,9 @@ function renderOrders(s: State) {
       ${o.status === 'rejected' ? '<div class="rej">Rejected by owner</div>' : `<ol class="steps">${STEPS.map(([k, l], i) => `<li class="${i <= idx ? 'done' : ''} ${i === idx ? 'cur' : ''}">${l}</li>`).join('')}</ol>`}
       <ul class="lines">${o.lines.map((l) => `<li><span>${esc(l.name)}</span><span>${l.qty} ${l.unit} × ₹${l.rate}</span><b>${fmt(l.qty * l.rate)}</b></li>`).join('')}</ul>
       ${o.reason ? `<p class="why">“${esc(o.reason)}”</p>` : ''}
-      ${o.status === 'pending' ? `<div class="gate"><span>Needs your approval</span><div><button class="no" data-act="reject">Reject</button><button class="yes" data-act="approve">Approve & send on WhatsApp</button></div></div>` : ''}
+      ${o.status === 'pending' ? `<div class="gate"><span>Needs your approval</span><div><button class="no" data-act="reject">Reject</button><button class="yes" data-act="approve">Approve & send</button></div></div>` : ''}
       ${o.approvedBy && o.status !== 'pending' ? `<div class="by">✓ ${esc(o.approvedBy)} · ${time(o.approvedAt!)}</div>` : ''}
-      ${o.message ? `<div class="wa"><div class="wa-h"><span class="wa-av">${esc(sup.owner[0])}</span><div><b>${esc(sup.owner)}</b><small>WhatsApp · ${esc(sup.phone)}</small></div></div><div class="wa-body"><div class="bubble">${waFormat(o.message)}<span class="meta">${time(o.placedAt!).slice(0, 5)} <i class="ticks ${o.status === 'delivered' ? 'read' : ''}">✓✓</i></span></div></div></div>` : ''}
+      ${o.message ? `<div class="wa"><div class="wa-h"><span class="wa-av">${esc(sup.owner[0])}</span><div><b>Message preview (not sent)</b><small>To ${esc(sup.owner)} · ${esc(sup.phone)}</small></div></div><div class="wa-body"><div class="bubble">${waFormat(o.message)}<span class="meta">${time(o.placedAt!).slice(0, 5)}</span></div></div></div>` : ''}
       ${o.status === 'placed' ? `<div class="deliv"><span>Delivery arrived?</span><div><button class="late" data-act="late">Late</button><button class="ontime" data-act="ontime">On time</button></div></div>` : ''}
       ${o.status === 'delivered' ? `<div class="done-note ${o.onTime ? 'ok' : 'bad'}">${o.onTime ? 'Delivered on time' : 'Delivered late'} · punctuality record updated</div>` : ''}
     </article>`;
@@ -348,7 +336,7 @@ const TOOLS: [string, string, string, 'read' | 'write' | 'gate', string][] = [
   ['compare_suppliers', '⚖️', 'Rank suppliers on punctuality, price, delivery time and availability', 'read', 'Read only'],
   ['draft_purchase_order', '📝', 'Draft an order for one supplier', 'write', 'Stays pending · no duplicates'],
   ['approve_order', '✅', 'Record the owner’s spoken approval', 'gate', 'Only on the owner’s clear yes · exact words kept'],
-  ['place_order', '💬', 'Send the order to the supplier on WhatsApp', 'gate', 'Refused unless approved · never sends twice'],
+  ['place_order', '💬', 'Send the approved order to the supplier', 'gate', 'Refused unless approved · never sends twice'],
   ['mark_delivered', '🚚', 'Record a delivery as on time or late', 'write', 'Updates punctuality, delivery time and stock'],
   ['list_orders', '📋', 'Recent orders and their status', 'read', 'Read only'],
 ];
@@ -378,8 +366,8 @@ $('tab-orders').addEventListener('click', (e) => {
   if (act === 'approve') {
     tools.approve_order({ po_id: id, spoken_by_owner: '' }, 'manager');
     tools.place_order({ po_id: id }, 'manager');
-    toast(`${id} approved · sent to ${sup()?.owner} on WhatsApp`, 'good');
-    if (agent.connected) agent.note(`[Manager panel] Owner approved ${id} and it was sent on WhatsApp to ${sup()?.owner}.`);
+    toast(`${id} approved · sent to supplier`, 'good');
+    if (agent.connected) agent.note(`[Manager panel] Owner approved ${id} and it was sent to the supplier, ${sup()?.owner}.`);
   } else if (act === 'reject') {
     tools.reject_order({ po_id: id }, 'manager');
     if (agent.connected) agent.note(`[Manager panel] Owner rejected ${id}.`);

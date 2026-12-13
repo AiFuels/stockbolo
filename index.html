@@ -49,31 +49,31 @@
       </section>
 
       <div class="right">
-        <section class="panel vcard">
-          <div class="ptt-wrap">
-            <canvas id="wave"></canvas>
-            <button class="ptt" id="ptt" aria-label="Talk to StockBolo">
-              <svg class="mascot" viewBox="0 0 120 120" aria-hidden="true">
-                <ellipse class="m-shadow" cx="60" cy="108" rx="30" ry="5"/>
-                <rect class="m-lid" x="40" y="14" width="40" height="12" rx="6"/>
-                <rect class="m-knob" x="54" y="7" width="12" height="9" rx="4.5"/>
-                <path class="m-body" d="M18 32h84l-7.5 58a14 14 0 0 1-13.9 12.2H39.4A14 14 0 0 1 25.5 90z"/>
-                <path class="m-band" d="M20.6 44h78.8"/>
-                <g class="m-eyes"><ellipse class="m-eye" cx="45" cy="62" rx="6" ry="7.5"/><ellipse class="m-eye" cx="75" cy="62" rx="6" ry="7.5"/>
-                  <circle class="m-glint" cx="47" cy="59" r="2"/><circle class="m-glint" cx="77" cy="59" r="2"/></g>
-                <ellipse class="m-cheek" cx="34" cy="74" rx="6" ry="3.5"/><ellipse class="m-cheek" cx="86" cy="74" rx="6" ry="3.5"/>
-                <ellipse class="m-mouth" id="mouth" cx="60" cy="80" rx="8" ry="3"/>
-              </svg>
-              <span class="ptt-label" id="pttLabel">Start</span>
-            </button>
-          </div>
-          <div class="vc-main">
-          <div class="vc-row"><div class="pill" id="status"><i></i><span>Offline</span></div><div class="seg" id="modeSwitch"><button data-mode="ptt" class="on">Hold to talk</button><button data-mode="auto">Always on</button></div></div>
-          <div class="keyhint">Hold the mascot or <kbd>Space</kbd> and speak.</div>
-          </div>
-        </section>
         <section class="panel chat">
-          <div class="panel-h"><h2>Conversation</h2><span class="hint" id="hint">Tap the mascot to start</span></div>
+          <div class="vhead">
+            <div class="ptt-wrap">
+              <canvas id="wave"></canvas>
+              <button class="ptt" id="ptt" aria-label="Talk to StockBolo">
+                <svg class="mascot" viewBox="0 0 120 120" aria-hidden="true">
+                  <ellipse class="m-shadow" cx="60" cy="108" rx="30" ry="5"/>
+                  <rect class="m-lid" x="40" y="14" width="40" height="12" rx="6"/>
+                  <rect class="m-knob" x="54" y="7" width="12" height="9" rx="4.5"/>
+                  <path class="m-body" d="M18 32h84l-7.5 58a14 14 0 0 1-13.9 12.2H39.4A14 14 0 0 1 25.5 90z"/>
+                  <path class="m-band" d="M20.6 44h78.8"/>
+                  <g class="m-eyes"><ellipse class="m-eye" cx="45" cy="62" rx="6" ry="7.5"/><ellipse class="m-eye" cx="75" cy="62" rx="6" ry="7.5"/>
+                    <circle class="m-glint" cx="47" cy="59" r="2"/><circle class="m-glint" cx="77" cy="59" r="2"/></g>
+                  <ellipse class="m-cheek" cx="34" cy="74" rx="6" ry="3.5"/><ellipse class="m-cheek" cx="86" cy="74" rx="6" ry="3.5"/>
+                  <ellipse class="m-mouth" id="mouth" cx="60" cy="80" rx="8" ry="3"/>
+                </svg>
+                <span class="ptt-label" id="pttLabel">Start</span>
+              </button>
+            </div>
+            <div class="vc-main">
+              <div class="vc-row"><h2>Conversation</h2><div class="pill" id="status"><i></i><span>Offline</span></div></div>
+              <div class="hint" id="hint">Tap the mascot to start</div>
+              <div class="keyhint">Always listening once started. Tap the mascot to mute.</div>
+            </div>
+          </div>
           <div class="transcript" id="transcript">
             <div class="empty">
               <p>Try saying</p>

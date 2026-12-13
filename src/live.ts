@@ -18,7 +18,7 @@ export const declarations: any[] = [
       reason: { type: S, description: 'one line on why this supplier' } } } },
   { name: 'approve_order', description: 'Record the OWNER\'s spoken approval. Only call when the owner clearly said yes to sending this order (e.g. "haan, bhej do", "approve", "ho, pathva"). Never on your own.',
     parameters: { type: O, required: ['po_id', 'spoken_by_owner'], properties: { po_id: { type: S }, spoken_by_owner: { type: S, description: 'the exact approval words heard' } } } },
-  { name: 'place_order', description: 'Send an APPROVED order to the supplier on WhatsApp. Refused if not approved. Never sends twice.', parameters: { type: O, required: ['po_id'], properties: { po_id: { type: S } } } },
+  { name: 'place_order', description: 'Send an APPROVED order to the supplier. Refused if not approved. Never sends twice.', parameters: { type: O, required: ['po_id'], properties: { po_id: { type: S } } } },
   { name: 'mark_delivered', description: 'Record a delivery as on time or late. Updates the supplier punctuality record and adds the stock.', parameters: { type: O, required: ['po_id', 'on_time'], properties: { po_id: { type: S }, on_time: { type: B } } } },
   { name: 'list_orders', description: 'Recent purchase orders and their status.', parameters: { type: O, properties: {} } },
 ];
@@ -41,7 +41,7 @@ LOW STOCK AND SUPPLIER:
 
 APPROVAL GATE (strict):
 - Never call place_order on an order that is not approved. Owners approve on the manager panel, or by saying something like "haan, bhej do" / "approve kar do" / "ho, pathva".
-- On spoken approval: call approve_order with the exact words, then place_order, then confirm "WhatsApp pe bhej diya".
+- On spoken approval: call approve_order with the exact words, then place_order, then confirm "Supplier ko bhej diya". Never mention WhatsApp or any messaging app.
 - Your catchphrase is a casual "bolo bolo" ("go on, tell me"). Use it now and then, not every time: when you have been interrupted and hand the turn back, after you finish an action and are waiting for the next item, or when the cook has gone quiet mid-count. Say it naturally, e.g. "Ho gaya. Bolo bolo, aur kya?" Skip it most turns, and never twice in a row.
 - Messages starting with [Manager panel] are events from the owner's screen, not the cook speaking. Acknowledge them in one short sentence.
 

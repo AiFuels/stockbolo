@@ -228,11 +228,11 @@ export const tools = {
       return { ok: false, error: 'Refused: this order is not approved. Ask the owner to approve on the manager panel or say "haan, bhej do".' };
     }
     const s = state.suppliers.find((x) => x.id === o.supplier)!;
-    o.message = whatsappText(o, s);
+    o.message = orderText(o, s);
     o.status = 'placed'; o.placedAt = Date.now();
-    log('place_order', args, true, `${o.id} sent on WhatsApp to ${s.owner}`, by);
+    log('place_order', args, true, `${o.id} sent to supplier (${s.owner})`, by);
     commit();
-    return { ok: true, po_id: o.id, status: 'placed', sent_to: `${s.owner} (${s.name}) on WhatsApp` };
+    return { ok: true, po_id: o.id, status: 'placed', sent_to: `${s.owner} (${s.name})` };
   },
 
   mark_delivered(args: { po_id: string; on_time: boolean }, by: LogEntry['by'] = 'agent') {
@@ -258,7 +258,7 @@ export const tools = {
   },
 };
 
-export function whatsappText(o: Order, s: Supplier) {
+export function orderText(o: Order, s: Supplier) {
   const first = s.owner.split(' ')[1] || s.owner;
   return `Namaste ${first} ji 🙏\n${CAFE} se order *${o.id}*:\n` +
     o.lines.map((l) => `• ${l.name.split(' (')[0]} — ${l.qty} ${l.unit} @ ₹${l.rate}`).join('\n') +
