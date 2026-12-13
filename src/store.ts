@@ -10,9 +10,11 @@ export type Order = {
   id: string; supplier: string; lines: Line[]; total: number; status: OrderStatus; createdAt: number;
   reason?: string; approvedBy?: string; approvedAt?: number; placedAt?: number; message?: string;
   deliveredAt?: number; onTime?: boolean;
+  received?: { item: string; name: string; ordered: number; got: number; unit: string }[];
 };
 export type LogEntry = { id: number; at: number; tool: string; args: any; ok: boolean; summary: string; by: 'agent' | 'manager' | 'system' };
-export type State = { items: Item[]; suppliers: Supplier[]; orders: Order[]; log: LogEntry[]; seq: number; logSeq: number; version: number };
+export type Waste = { at: number; item: string; name: string; qty: number; unit: string; reason: string; cost: number };
+export type State = { items: Item[]; suppliers: Supplier[]; orders: Order[]; log: LogEntry[]; seq: number; logSeq: number; version: number; waste?: Waste[] };
 
 const KEY = 'bhandar-state-v5';
 const CAFE = 'Kesar Café, Koregaon Park';
@@ -58,7 +60,7 @@ function seed(): State {
       prices: { tamatar: 28, pyaaz: 27, aloo: 24, adrak: 110, mirchi: 60 },
       outToday: [], history: hist('1011111111', 38) },
   ];
-  return { items, suppliers, orders: [], log: [], seq: 1000, logSeq: 0, version: 0 };
+  return { items, suppliers, orders: [], log: [], seq: 1000, logSeq: 0, version: 0, waste: [] };
 }
 
 let state: State = load();
@@ -67,7 +69,7 @@ const chan = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('bha
 chan?.addEventListener('message', () => { state = load(); listeners.forEach((l) => l(state)); });
 
 function load(): State {
-  try { const raw = localStorage.getItem(KEY); if (raw) return JSON.parse(raw); } catch {}
+  try { const raw = localStorage.getItem(KEY); if (raw) { const st = JSON.parse(raw); st.waste ??= []; return st; } } catch {}
   return seed();
 }
 function commit() {
@@ -248,6 +250,89 @@ export const tools = {
     log('mark_delivered', args, true, `${o.id} ${args.on_time ? 'on time' : 'LATE'} · ${s.name.split(' ')[0]} ${Math.round(before * 10)}/10 → ${Math.round(onTimeRate(s) * 10)}/10 · stock added`, by);
     commit();
     return { ok: true, supplier: s.name, on_time_before: `${Math.round(before * 10)}/10`, on_time_now: `${Math.round(onTimeRate(s) * 10)}/10`, stock_added: o.lines.map((l) => `${l.name} +${l.qty}${l.unit}`) };
+  },
+
+  log_wastage(args: { items: { item: string; qty: number; unit?: string; reason?: string }[]; read_back_confirmed: boolean }) {
+    if (!args?.read_back_confirmed) {
+      log('log_wastage', args, false, 'Refused: read the wastage back and get a "haan" first'); commit();
+      return { ok: false, error: 'Read the wasted items back to the cook and wait for a yes, then call again with read_back_confirmed=true.' };
+    }
+    const waste = (state.waste ??= []);
+    const done: any[] = [], unknown: string[] = [];
+    for (const w of args.items || []) {
+      const it = findItem(w.item);
+      if (!it) { unknown.push(w.item); continue; }
+      let q = Number(w.qty) || 0;
+      if (w.unit && /^g|gram/i.test(w.unit) && it.unit === 'kg') q = q / 1000;
+      if (w.unit && /^ml/i.test(w.unit) && it.unit === 'L') q = q / 1000;
+      q = round(Math.min(q, it.qty));
+      const reason = (w.reason || 'not given').trim();
+      // A repeat of the same entry within two minutes is the agent retrying after an interruption, not new waste.
+      const dup = waste.find((x) => x.item === it.id && x.qty === q && x.reason === reason && Date.now() - x.at < 120_000);
+      if (dup) { done.push({ name: it.name, qty: q, unit: it.unit, note: 'already logged' }); continue; }
+      const rate = Math.min(...state.suppliers.map((s) => s.prices[it.id]).filter((n) => n != null));
+      const cost = Math.round((Number.isFinite(rate) ? rate : 0) * q);
+      it.qty = round(Math.max(0, it.qty - q));
+      waste.unshift({ at: Date.now(), item: it.id, name: it.name, qty: q, unit: it.unit, reason, cost });
+      done.push({ name: it.name, qty: q, unit: it.unit, reason, cost: fmt(cost), stock_now: it.qty, low: isLow(it) });
+    }
+    state.waste = waste.slice(0, 300);
+    log('log_wastage', args, unknown.length === 0, done.map((x) => `${x.name.split(' ')[0]} −${x.qty}${x.unit}${x.cost ? ` (${x.cost})` : ''}${x.reason ? `, ${x.reason}` : ''}`).join(' · ') + (unknown.length ? ` · unknown: ${unknown.join(', ')}` : ''));
+    commit();
+    return { ok: true, logged: done, unknown_items: unknown, now_low: done.filter((x) => x.low).map((x) => x.name) };
+  },
+
+  receive_goods(args: { po_id?: string; supplier?: string; received?: { item: string; qty: number }[]; on_time?: boolean }, by: LogEntry['by'] = 'agent') {
+    const sup = args?.supplier ? findSupplier(args.supplier) : undefined;
+    const o = args?.po_id ? findOrder(args.po_id) : state.orders.find((x) => x.status === 'placed' && (!sup || x.supplier === sup.id));
+    if (!o) { log('receive_goods', args, false, `No sent order${sup ? ` from ${sup.name.split(' ')[0]}` : ''} to receive`, by); commit(); return { ok: false, error: 'No sent order found for that supplier. Orders must be approved and sent before goods can be received.' }; }
+    const s = state.suppliers.find((x) => x.id === o.supplier)!;
+    if (o.status === 'delivered') { log('receive_goods', args, true, `${o.id} already received`, by); commit(); return { ok: true, po_id: o.id, note: 'Already received earlier; nothing changed.' }; }
+    if (o.status !== 'placed') { log('receive_goods', args, false, `${o.id} was never sent`, by); commit(); return { ok: false, error: `Order is ${o.status}, not sent.` }; }
+    const said = new Map<string, number>();
+    for (const r of args.received || []) { const it = findItem(r.item); if (it) said.set(it.id, round(Number(r.qty) || 0)); }
+    // Items the cook did not mention arrived in full.
+    o.received = o.lines.map((l) => ({ item: l.item, name: l.name, ordered: l.qty, got: said.has(l.item) ? said.get(l.item)! : l.qty, unit: l.unit }));
+    for (const r of o.received) { const it = state.items.find((i) => i.id === r.item); if (it) it.qty = round(it.qty + r.got); }
+    const before = onTimeRate(s);
+    o.status = 'delivered'; o.deliveredAt = Date.now();
+    if (typeof args.on_time === 'boolean') {
+      o.onTime = args.on_time;
+      s.history.push({ po: o.id, date: new Date().toISOString().slice(0, 10), onTime: args.on_time, mins: Math.round(avgMins(s) + (args.on_time ? -2 : 55)) });
+    }
+    const short = o.received.filter((r) => r.got < r.ordered).map((r) => ({ name: r.name, ordered: r.ordered, got: r.got, unit: r.unit, missing: round(r.ordered - r.got) }));
+    const extra = o.received.filter((r) => r.got > r.ordered).map((r) => ({ name: r.name, ordered: r.ordered, got: r.got, unit: r.unit }));
+    const owed = short.reduce((a, x) => a + x.missing * (o.lines.find((l) => l.name === x.name)?.rate || 0), 0);
+    log('receive_goods', args, true, `${o.id} received from ${s.name.split(' ')[0]}` + (short.length ? ` · SHORT: ${short.map((x) => `${x.name.split(' ')[0]} ${x.got}/${x.ordered}${x.unit}`).join(', ')}` : ' · all items in full') + (typeof args.on_time === 'boolean' ? ` · ${args.on_time ? 'on time' : 'LATE'} ${Math.round(before * 10)}/10 → ${Math.round(onTimeRate(s) * 10)}/10` : ''), by);
+    commit();
+    return { ok: true, po_id: o.id, supplier: s.name, short_items: short, extra_items: extra, pay_less_by: short.length ? fmt(owed) : undefined,
+      on_time_now: typeof args.on_time === 'boolean' ? `${Math.round(onTimeRate(s) * 10)}/10` : undefined, stock_added: o.received.map((r) => `${r.name} +${r.got}${r.unit}`) };
+  },
+
+  daily_summary() {
+    const start = new Date(); start.setHours(0, 0, 0, 0);
+    const t0 = start.getTime();
+    const today = (t?: number) => (t || 0) >= t0;
+    const waste = (state.waste || []).filter((w) => today(w.at));
+    const wasteCost = waste.reduce((a, w) => a + w.cost, 0);
+    const counts = state.log.filter((l) => l.tool === 'update_stock' && l.ok && today(l.at)).length;
+    const drafted = state.orders.filter((o) => today(o.createdAt));
+    const approved = state.orders.filter((o) => today(o.approvedAt));
+    const delivered = state.orders.filter((o) => today(o.deliveredAt));
+    const late = delivered.filter((o) => o.onTime === false).map((o) => state.suppliers.find((s) => s.id === o.supplier)?.name);
+    const shortDel = delivered.filter((o) => o.received?.some((r) => r.got < r.ordered)).map((o) => ({ po_id: o.id, supplier: state.suppliers.find((s) => s.id === o.supplier)?.name, short: o.received!.filter((r) => r.got < r.ordered).map((r) => `${r.name} ${r.got}/${r.ordered}${r.unit}`) }));
+    const res = {
+      date: start.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }),
+      stock_counts_saved: counts,
+      wastage: { total: fmt(wasteCost), items: waste.map((w) => `${w.name} ${w.qty}${w.unit} (${w.reason}, ${fmt(w.cost)})`) },
+      orders: { drafted: drafted.length, approved: approved.length, approved_spend: fmt(approved.reduce((a, o) => a + o.total, 0)), delivered: delivered.length,
+        awaiting_approval: state.orders.filter((o) => o.status === 'pending').length },
+      late_deliveries: late, short_deliveries: shortDel,
+      low_now: state.items.filter(isLow).map((i) => `${i.name} ${i.qty}${i.unit}`),
+    };
+    log('daily_summary', {}, true, `Today: ${res.orders.approved} approved (${res.orders.approved_spend}), wastage ${res.wastage.total}, ${late.length} late, ${res.low_now.length} low`);
+    commit();
+    return res;
   },
 
   list_orders() {

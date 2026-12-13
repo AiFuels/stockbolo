@@ -20,6 +20,16 @@ export const declarations: any[] = [
     parameters: { type: O, required: ['po_id', 'spoken_by_owner'], properties: { po_id: { type: S }, spoken_by_owner: { type: S, description: 'the exact approval words heard' } } } },
   { name: 'place_order', description: 'Send an APPROVED order to the supplier. Refused if not approved. Never sends twice.', parameters: { type: O, required: ['po_id'], properties: { po_id: { type: S } } } },
   { name: 'mark_delivered', description: 'Record a delivery as on time or late. Updates the supplier punctuality record and adds the stock.', parameters: { type: O, required: ['po_id', 'on_time'], properties: { po_id: { type: S }, on_time: { type: B } } } },
+  { name: 'log_wastage', description: 'Record spoiled, burnt, spilled or expired stock. Subtracts it from stock and records the reason and cost. Only call AFTER reading the wastage back and hearing a yes; set read_back_confirmed=true.',
+    parameters: { type: O, required: ['items', 'read_back_confirmed'], properties: {
+      items: { type: A, items: { type: O, required: ['item', 'qty'], properties: { item: { type: S }, qty: { type: N, description: 'amount wasted' }, unit: { type: S, description: 'kg, g, L, ml' }, reason: { type: S, description: 'short reason in English, e.g. spoiled, burnt, expired, spilled' } } } },
+      read_back_confirmed: { type: B } } } },
+  { name: 'receive_goods', description: 'Record goods arriving for a sent order. List only items that came in a different quantity; anything not mentioned is taken as received in full. Adds the received stock, flags short deliveries and, if on_time is given, updates the supplier punctuality record. Safe to repeat.',
+    parameters: { type: O, properties: {
+      po_id: { type: S, description: 'order id if known' }, supplier: { type: S, description: 'sharma, gupta or patil, if no po_id' },
+      received: { type: A, items: { type: O, required: ['item', 'qty'], properties: { item: { type: S }, qty: { type: N, description: 'quantity that actually arrived' } } } },
+      on_time: { type: B, description: 'only if the cook said whether it was on time or late' } } } },
+  { name: 'daily_summary', description: "Today's summary for the owner: counts saved, wastage and its cost, orders approved and spend, deliveries (late or short), and what is low now.", parameters: { type: O, properties: {} } },
   { name: 'list_orders', description: 'Recent purchase orders and their status.', parameters: { type: O, properties: {} } },
 ];
 
@@ -45,8 +55,15 @@ APPROVAL GATE (strict):
 - Your catchphrase is a casual "bolo bolo" ("go on, tell me"). Use it now and then, not every time: when you have been interrupted and hand the turn back, after you finish an action and are waiting for the next item, or when the cook has gone quiet mid-count. Say it naturally, e.g. "Ho gaya. Bolo bolo, aur kya?" Skip it most turns, and never twice in a row.
 - Messages starting with [Manager panel] are events from the owner's screen, not the cook speaking. Acknowledge them in one short sentence.
 
-DELIVERY:
-- "Sharma ka maal aa gaya, time pe" → mark_delivered(on_time=true); "late aaya" → on_time=false. Mention the new on-time score in one line.
+DELIVERY AND RECEIVING:
+- When goods arrive, use receive_goods. "Sharma ka maal aa gaya, time pe" → receive_goods(supplier=sharma, on_time=true). "Late aaya" → on_time=false. If the cook says something came short ("paneer 4 kilo hi aaya"), pass it in received; only list items that differ from the order.
+- Say in one line what was short and by how much money, and the new on-time score if it changed. mark_delivered is only for a delivery with nothing to note.
+
+WASTAGE:
+- "2 kilo paneer kharab ho gaya", "doodh phat gaya, 3 litre", "tel gir gaya" → read it back in one line with the reason ("Paneer 2 kilo, kharab — sahi?"), and on a yes call log_wastage with read_back_confirmed=true. Then say the cost in one short line and whether that item is now low.
+
+DAILY SUMMARY:
+- "Aaj ka hisaab", "summary do", "din kaisa raha" → call daily_summary and say it in 2–3 short sentences: spend approved, wastage cost and the biggest item, any late or short delivery, what is low now. Skip anything that is zero.
 
 Always use the tools for numbers; never invent stock, prices or punctuality. Tools are safe to call again if you were interrupted. Start the very first reply of the session with a 1-line greeting like "Namaste! Stock bolo, main likh leta hoon."`;
 

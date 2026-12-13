@@ -350,6 +350,9 @@ const ICON: Record<string, string> = {
   check: svg('<path d="M4 12.5 9.5 18 20 6"/>'),
   send: svg('<path d="M3 11.5 21 3l-8.5 18-2-7.5z"/>'),
   truck: svg('<path d="M2 6h11v10H2zM13 10h4l4 4v2h-8z"/><circle cx="6.5" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>'),
+  trash: svg('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'),
+  inbox: svg('<path d="M3 13h5l1.5 3h5L16 13h5"/><path d="M5 5h14l2 8v6H3v-6z"/>'),
+  chart: svg('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'),
   list: svg('<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>'),
   cafe: svg('<path d="M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M16 10h1.5a2.5 2.5 0 0 1 0 5H16M8 3v3M12 3v3"/>'),
 };
@@ -362,6 +365,9 @@ const TOOLS: [string, string, string, string, 'read' | 'write' | 'gate', string]
   ['approve_order', ICON.check, 'Approve an order', 'Records the owner’s yes, in their own words', 'gate', 'Only on a clear yes'],
   ['place_order', ICON.send, 'Send an order', 'Sends the approved order to the supplier', 'gate', 'Never without approval, never twice'],
   ['mark_delivered', ICON.truck, 'Log a delivery', 'Marks it on time or late and updates the supplier’s score', 'write', ''],
+  ['log_wastage', ICON.trash, 'Log wastage', 'Takes spoiled or spilled stock off and records why and what it cost', 'write', 'Reads it back to you first'],
+  ['receive_goods', ICON.inbox, 'Receive goods', 'Adds what actually arrived and flags anything short', 'write', ''],
+  ['daily_summary', ICON.chart, 'Daily summary', 'Spend, wastage, late or short deliveries and what’s low today', 'read', ''],
   ['list_orders', ICON.list, 'Show orders', 'Recent orders and where each one stands', 'read', ''],
 ];
 const ACTION_NAME: Record<string, string> = Object.fromEntries(TOOLS.map((t) => [t[0], t[2]]));
