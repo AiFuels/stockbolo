@@ -1,4 +1,5 @@
 // Owner dashboard (/owner): inventory, suppliers and orders for the signed-in owner's café.
+import { cafe } from './cafe';
 import { signIn, signOut, api, esc, when, returning } from './gauth';
 
 const main = document.getElementById('main')!;
@@ -150,24 +151,26 @@ function supCard(s: any) {
     <div class="ic-foot">On time across ${esc(s.deliveries || 0)} deliveries</div><div class="ic-foot">${esc(s.priceNote || '')}</div></div>`;
 }
 function orderRow(o: any) {
-  const st = o.status === 'pending' ? `<div class="row-actions"><button class="btn small" data-approve="${o.id}">Approve</button><button class="btn small line" data-reject="${o.id}">Reject</button></div>`
-    : `<span class="st ${o.status === 'approved' ? 'ok' : 'low'}">${o.status === 'approved' ? 'Approved' : esc(o.status[0].toUpperCase() + o.status.slice(1))}</span>`;
+  const receive = `<button class="btn small" data-receive="${esc(o.id)}">Receive delivery</button>`;
+  const st = o.status === 'approved' ? receive : o.status === 'pending' ? `<div class="row-actions"><button class="btn small" data-approve="${o.id}">Approve</button><button class="btn small line" data-reject="${o.id}">Reject</button></div>`
+    : `<span class="st ${o.status === 'delivered' ? 'ok' : 'low'}">${esc(o.status[0].toUpperCase() + o.status.slice(1))}</span>`;
   return `<div class="or"><div class="av">${initials(supName(o.supplier))}</div><div class="ic-nm"><b>${esc(supName(o.supplier))}</b><small>${lines(o)} · ${when(o.createdAt)}</small></div><div class="or-amt">${rs(o.total)}</div>${st}</div>`;
 }
 
-function render() {
+function render(receipt?: string) {
   const low = D.items.filter(isLow);
   const pending = D.orders.filter((o) => o.status === 'pending');
-  const spend = D.orders.filter((o) => o.status === 'approved').reduce((a, o) => a + (o.total || 0), 0);
+  const incoming = D.orders.filter(o => o.status === 'approved');
+  const spend = D.orders.filter(o => ['approved', 'delivered'].includes(o.status)).reduce((a, o) => a + (o.total || 0), 0);
   const stations = [
     { key: 'inventory', label: 'Inventory', detail: low.length ? `${low.length} low · ${D.items.length} total` : `${D.items.length} items`, alert: low.length },
-    { key: 'orders', label: 'Orders', detail: pending.length ? `${pending.length} to approve` : `${D.orders.length} orders`, alert: pending.length },
+    { key: 'orders', label: 'Orders', detail: pending.length ? `${pending.length} to approve` : incoming.length ? `${incoming.length} to receive` : `${D.orders.length} orders`, alert: pending.length },
     { key: 'suppliers', label: 'Suppliers', detail: `${D.suppliers.length} listed`, alert: 0 },
   ];
   const floor = `<div class="floor" aria-label="Restaurant floor">
     <nav class="village" aria-label="Restaurant stations">
       <div class="scenery" aria-hidden="true">
-        <img src="/restaurant.webp" alt="" draggable="false">
+        ${cafe(D.items, !!receipt, incoming.length > 0)}
         <i class="steam"></i>
       </div>
       ${stations.map(({ key, label, detail, alert }) => `
@@ -184,8 +187,8 @@ function render() {
   let body = '';
   if (tab === 'inventory') body = `<section class="blk"><div class="blk-h"><h2>Inventory</h2><button class="btn saffron small" id="add">Add item</button></div>
       <div class="grid">${editing === 'new' ? editCard() : ''}${items.map(itemCard).join('') || '<p class="muted">No items yet.</p>'}</div></section>`;
-  if (tab === 'orders') body = `<section class="blk"><div class="blk-h"><h2>Orders</h2><span class="hint">${pending.length} awaiting approval · ${rs(spend)} approved</span></div>
-      <div class="list">${[...pending, ...D.orders.filter(o => o.status !== 'pending')].map(orderRow).join('') || '<p class="muted">No orders yet.</p>'}</div></section>`;
+  if (tab === 'orders') body = `<section class="blk"><div class="blk-h"><h2>Orders</h2><span class="hint">${pending.length} awaiting approval · ${incoming.length} to receive · ${rs(spend)} approved</span></div>
+      <div class="list">${[...pending, ...incoming, ...D.orders.filter(o => !['pending', 'approved'].includes(o.status))].map(orderRow).join('') || '<p class="muted">No orders yet.</p>'}</div></section>`;
   if (tab === 'suppliers') body = `<section class="blk"><div class="blk-h"><h2>Suppliers</h2><span class="hint">Ranked by on-time deliveries</span></div>
       <div class="grid">${sups.map(supCard).join('') || '<p class="muted">No suppliers yet.</p>'}</div></section>`;
   const oldFloor = main.querySelector('.floor');
@@ -199,6 +202,22 @@ function render() {
   const camera = viewport.querySelector<HTMLElement>('.scenery')!;
   camera.dataset.view = body ? tab : previousStation;
   if (leaving) camera.classList.add('pull-back');
+  if (receipt) {
+    const lane = document.getElementById('station-suppliers')!;
+    viewport.scrollLeft = lane.offsetLeft + (lane.offsetWidth - viewport.clientWidth) / 2;
+    lane.focus({ preventScroll: true });
+    const note = document.createElement('div');
+    note.className = 'receipt';
+    note.setAttribute('role', 'status');
+    note.textContent = receipt;
+    main.append(note);
+    window.setTimeout(() => {
+      if (!note.isConnected) return;
+      note.remove();
+      viewport.querySelector('.tempo')?.remove();
+      if (!incoming.length) viewport.querySelectorAll('.porter, .crates').forEach(el => el.remove());
+    }, 5200);
+  }
   if (!body) return;
   camera.classList.add('close-up');
   if (entering) camera.classList.add('move-in');
@@ -250,8 +269,34 @@ function wire() {
       editing = null; load();
     } catch (e: any) { alert(e.message); }
   });
+  main.querySelectorAll<HTMLButtonElement>('[data-receive]').forEach(button => {
+    button.onclick = async () => {
+      const order = D.orders.find(o => o.id === button.dataset.receive);
+      const supplier = supName(order.supplier);
+      if (!confirm(`Receive all items from ${supplier} and add them to inventory?`)) return;
+      button.disabled = true;
+      try {
+        await api('/api/account?op=receive', { method: 'POST', body: JSON.stringify({ id: order.id }) });
+        D = await api('/api/account?op=data');
+        if (button.isConnected) {
+          history.replaceState(null, '', '#overview');
+          previousStation = 'suppliers';
+          tab = 'overview';
+          render(`${supplier} · Delivery received and stock updated`);
+        } else render();
+      } catch (error) {
+        button.disabled = false;
+        alert((error as Error).message);
+      }
+    };
+  });
   for (const st of ['approve', 'reject'] as const) $(`[data-${st}]`).forEach((b) => b.onclick = async () => {
-    await api('/api/account?op=order', { method: 'POST', body: JSON.stringify({ id: b.dataset[st], status: st === 'approve' ? 'approved' : 'rejected' }) }); load();
+    try {
+      await api('/api/account?op=order', { method: 'POST', body: JSON.stringify({ id: b.dataset[st], status: st === 'approve' ? 'approved' : 'rejected' }) });
+      await load();
+    } catch (error) {
+      alert((error as Error).message);
+    }
   });
 }
 
