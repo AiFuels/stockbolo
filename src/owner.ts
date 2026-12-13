@@ -74,11 +74,14 @@ async function load() { D = await api('/api/account?op=data'); render(); }
 const supName = (id: string) => D.suppliers.find((s) => s.id === id)?.name || id || '—';
 const isLow = (i: any) => Number(i.stock) <= Number(i.reorder);
 
+const PEN = '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m14 6 4 4"/></svg>';
+const BIN = '<svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
 function itemRow(i: any) {
   if (editing === i.id) return editRow(i);
-  return `<tr class="${isLow(i) ? 'low' : ''}"><td><b>${esc(i.name)}</b></td><td class="num">${esc(i.stock)} ${esc(i.unit)}</td><td class="num">${esc(i.reorder)} ${esc(i.unit)}</td>
-    <td>${esc(supName(i.supplier))}</td><td>${isLow(i) ? '<span class="tag low">Low stock</span>' : '<span class="tag ok">OK</span>'}</td>
-    <td><div class="row-actions"><button class="btn small line" data-edit="${i.id}">Edit</button><button class="btn small line" data-del="${i.id}">Delete</button></div></td></tr>`;
+  const low = isLow(i);
+  return `<tr><td class="iname">${esc(i.name)}</td><td class="num ${low ? 'neg' : ''}">${esc(i.stock)} <small>${esc(i.unit)}</small></td><td class="num dimn">${esc(i.reorder)} <small>${esc(i.unit)}</small></td>
+    <td class="dimn">${esc(supName(i.supplier))}</td><td>${low ? '<span class="st low">Reorder</span>' : '<span class="st ok">OK</span>'}</td>
+    <td><div class="row-actions"><button class="ib" title="Edit" aria-label="Edit ${esc(i.name)}" data-edit="${i.id}">${PEN}</button><button class="ib" title="Delete" aria-label="Delete ${esc(i.name)}" data-del="${i.id}">${BIN}</button></div></td></tr>`;
 }
 function editRow(i: any = {}) {
   const opts = D.suppliers.map((s) => `<option value="${esc(s.id)}" ${s.id === i.supplier ? 'selected' : ''}>${esc(s.name)}</option>`).join('');
@@ -93,29 +96,36 @@ function editRow(i: any = {}) {
 function render() {
   const low = D.items.filter(isLow);
   const pending = D.orders.filter((o) => o.status === 'pending');
+  const past = D.orders.filter((o) => o.status !== 'pending');
   const spend = D.orders.filter((o) => o.status === 'approved').reduce((a, o) => a + (o.total || 0), 0);
-  main.innerHTML = `
-  <div class="stats">
-    <div class="panel stat"><span>Items tracked</span><b>${D.items.length}</b></div>
-    <div class="panel stat ${low.length ? 'warn' : ''}"><span>Low stock</span><b>${low.length}</b></div>
-    <div class="panel stat"><span>Awaiting approval</span><b>${pending.length}</b></div>
-    <div class="panel stat"><span>Approved spend</span><b>₹${spend.toLocaleString('en-IN')}</b></div>
+  const lines = (o: any) => (o.lines || []).map((l: any) => `${esc(l.name)} ${esc(l.qty)} ${esc(l.unit)}`).join(', ');
+  const rs = (n: number) => '₹' + (n || 0).toLocaleString('en-IN');
+  main.innerHTML = `<div class="dash">
+  ${pending.length ? `<section class="waiting">
+    <h2>${pending.length === 1 ? 'One order is waiting for you' : `${pending.length} orders are waiting for you`}</h2>
+    ${pending.map((o) => `<div class="wo"><div class="wo-main"><b>${esc(supName(o.supplier))}</b><span>${lines(o)}</span></div>
+      <div class="wo-amt">${rs(o.total)}</div>
+      <div class="row-actions"><button class="btn" data-approve="${o.id}">Approve</button><button class="btn line" data-reject="${o.id}">Reject</button></div></div>`).join('')}
+  </section>` : ''}
+  <div class="kpis">
+    <div><b>${D.items.length}</b><span>Items tracked</span></div>
+    <div><b class="${low.length ? 'neg' : ''}">${low.length}</b><span>Need reordering</span></div>
+    <div><b>${pending.length}</b><span>Awaiting approval</span></div>
+    <div><b>${rs(spend)}</b><span>Approved spend</span></div>
   </div>
-  <section class="panel card"><div class="panel-h"><h2>Inventory</h2><button class="btn saffron small" id="add">+ Add item</button></div>
-    <div class="scroll"><table><thead><tr><th>Item</th><th>In stock</th><th>Reorder at</th><th>Preferred supplier</th><th>Status</th><th></th></tr></thead>
+  <section class="blk"><div class="blk-h"><h2>Inventory</h2><button class="btn saffron small" id="add">Add item</button></div>
+    <div class="scroll"><table class="inv"><thead><tr><th>Item</th><th>In stock</th><th>Reorder at</th><th>Supplier</th><th>Status</th><th></th></tr></thead>
     <tbody>${editing === 'new' ? editRow() : ''}${D.items.map(itemRow).join('') || '<tr><td colspan="6" class="empty-row">No items yet.</td></tr>'}</tbody></table></div></section>
-  <div class="two">
-    <section class="panel card"><div class="panel-h"><h2>Orders</h2><span class="hint">Nothing is sent without your approval</span></div>
-      <div class="scroll"><table><thead><tr><th>Supplier</th><th>Items</th><th>Total</th><th>Status</th><th></th></tr></thead><tbody>
-      ${D.orders.map((o) => `<tr><td>${esc(supName(o.supplier))}<div class="muted">${when(o.createdAt)}</div></td>
-        <td>${(o.lines || []).map((l: any) => `${esc(l.name)} ${esc(l.qty)} ${esc(l.unit)}`).join(', ')}</td><td class="num">₹${(o.total || 0).toLocaleString('en-IN')}</td>
-        <td><span class="tag ${o.status === 'pending' ? 'pending' : o.status === 'approved' ? 'ok' : 'low'}">${esc(o.status)}</span></td>
-        <td>${o.status === 'pending' ? `<div class="row-actions"><button class="btn small" data-approve="${o.id}">Approve</button><button class="btn small line" data-reject="${o.id}">Reject</button></div>` : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="empty-row">No orders yet.</td></tr>'}
-      </tbody></table></div></section>
-    <section class="panel card"><div class="panel-h"><h2>Suppliers</h2><span class="hint">Price and punctuality</span></div><div class="sups">
-      ${D.suppliers.map((s) => `<div class="sup"><div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(s.name)}</b><span class="tag ${s.onTime >= 0.9 ? 'ok' : s.onTime >= 0.8 ? 'pending' : 'low'}">${Math.round((s.onTime || 0) * 100)}% on time</span></div>
-        <div class="muted">${esc(s.area || '')} · ${esc(s.deliveries || 0)} deliveries</div><div class="muted">${esc(s.priceNote || '')}</div><div class="bar"><i style="width:${Math.round((s.onTime || 0) * 100)}%"></i></div></div>`).join('') || '<p class="muted">No suppliers yet.</p>'}
-    </div></section>
+  <section class="blk"><div class="blk-h"><h2>Suppliers</h2><span class="hint">Ranked by punctuality, then price</span></div><div class="sups">
+    ${[...D.suppliers].sort((a, b) => (b.onTime || 0) - (a.onTime || 0)).map((s) => { const p = Math.round((s.onTime || 0) * 100); return `<div class="sup">
+      <div class="sup-h"><b>${esc(s.name)}</b><span class="pct ${p >= 90 ? 'ok' : p >= 80 ? 'mid' : 'neg'}">${p}%</span></div>
+      <div class="bar"><i style="width:${p}%"></i></div>
+      <div class="muted">on time · ${esc(s.deliveries || 0)} deliveries · ${esc(s.area || '')}</div><div class="muted">${esc(s.priceNote || '')}</div></div>`; }).join('') || '<p class="muted">No suppliers yet.</p>'}
+  </div></section>
+  <section class="blk"><div class="blk-h"><h2>Order history</h2><span class="hint">Nothing is sent without your approval</span></div>
+    <div class="scroll"><table class="hist"><tbody>
+    ${past.map((o) => `<tr><td class="iname">${esc(supName(o.supplier))}</td><td class="dimn">${lines(o)}</td><td class="num">${rs(o.total)}</td><td><span class="st ${o.status === 'approved' ? 'ok' : 'low'}">${o.status === 'approved' ? 'Approved' : esc(o.status[0].toUpperCase() + o.status.slice(1))}</span></td><td class="dimn when">${when(o.createdAt)}</td></tr>`).join('') || '<tr><td class="empty-row">No past orders yet.</td></tr>'}
+    </tbody></table></div></section>
   </div>`;
   wire();
 }
