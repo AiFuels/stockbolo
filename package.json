@@ -4,7 +4,9 @@
   "description": "",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && npm run build:api",
+    "build:api": "esbuild api/account.ts api/admin.ts api/config.ts --bundle --platform=node --format=esm --packages=external --outdir=server/api",
+    "start": "node server/server.mjs",
     "preview": "vite preview"
   },
   "keywords": [],

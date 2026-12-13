@@ -1,4 +1,4 @@
-# StockBolo on Cloud Run: build the app, then serve it with the Live proxy (server/server.mjs).
+# StockBolo on Cloud Run: build the app and the API bundle, then serve everything from server/server.mjs.
 FROM node:22-slim AS build
 WORKDIR /app
 COPY package*.json ./
@@ -10,8 +10,9 @@ RUN npm run build
 
 FROM node:22-slim
 WORKDIR /app
-RUN npm i --no-save --omit=dev ws@8
+COPY package*.json ./
+RUN npm ci --omit=dev && npm i --no-save ws@8
 COPY --from=build /app/dist ./dist
-COPY server ./server
+COPY --from=build /app/server ./server
 ENV NODE_ENV=production
 CMD ["node", "server/server.mjs"]

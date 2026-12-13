@@ -1,10 +1,11 @@
-// StockBolo on Cloud Run: one container serves the built app, the ticket endpoint and the
-// Vertex AI Gemini Live WebSocket proxy (the Cloud Run port of proxy/ and api/).
+// StockBolo on Cloud Run: one container serves the built app and pages, every /api route
+// (account, admin and config are bundled from api/ into server/api/ at build time) and the
+// Vertex AI Gemini Live WebSocket proxy.
 // Google credentials come from the service account attached to the Cloud Run service, via the
 // metadata server, so there is no key file anywhere.
 import http from 'node:http';
 import { createHmac, randomBytes } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { WebSocketServer, WebSocket } from 'ws';
 
@@ -45,10 +46,17 @@ const validTicket = (t) => {
   return !!exp && !!sig && Number(exp) >= Date.now() / 1000 && b64url(createHmac('sha256', SECRET).update(exp).digest()) === sig;
 };
 
+const API = {
+  '/api/account': () => import('./api/account.js'),
+  '/api/admin': () => import('./api/admin.js'),
+  '/api/config': () => import('./api/config.js'),
+};
+const PAGES = { '/owner': '/owner.html', '/admin': '/admin.html', '/demo': '/demo.html', '/posts': '/posts.html', '/privacy': '/privacy.html' };
+
 const hits = new Map();
 const limited = (ip) => { const now = Date.now(); const r = (hits.get(ip) || []).filter((t) => now - t < 60_000); r.push(now); hits.set(ip, r); return r.length > 10; };
 
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.json': 'application/json', '.woff2': 'font/woff2', '.ico': 'image/x-icon', '.webp': 'image/webp' };
+const TYPES = { '.mp4': 'video/mp4', '.m4a': 'audio/mp4', '.webm': 'video/webm', '.wav': 'audio/wav', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.json': 'application/json', '.woff2': 'font/woff2', '.ico': 'image/x-icon', '.webp': 'image/webp' };
 const json = (res, code, body) => { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(body)); };
 
 const server = http.createServer(async (req, res) => {
@@ -63,7 +71,11 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/api/usage' || url.pathname === '/usage') {
     return json(res, 200, { budget: BUDGET, spent: Math.round(meter.usd * 10000) / 10000, left: Math.round((BUDGET - meter.usd) * 100) / 100, tokens: meter.tokens, turns: meter.turns, since: meter.since, updated: meter.updated });
   }
-  // Static app; unknown paths fall back to index.html.
+  const api = API[url.pathname];
+  if (api) { try { return await (await api()).default(req, res); } catch (e) { console.error(url.pathname, e); return json(res, 500, { error: 'server error' }); } }
+  // Pages with clean URLs, then static files; unknown paths fall back to index.html.
+  const page = PAGES[url.pathname.replace(/\/$/, '')];
+  if (page) url.pathname = page;
   let file = path.join(DIST, path.normalize(decodeURIComponent(url.pathname)).replace(/^(\.\.[/\\])+/, ''));
   if (!file.startsWith(DIST)) return json(res, 400, { error: 'bad path' });
   let body;
@@ -71,8 +83,15 @@ const server = http.createServer(async (req, res) => {
   catch { file = path.join(DIST, 'index.html'); body = await readFile(file).catch(() => null); }
   if (!body) return json(res, 404, { error: 'not found' });
   const ext = path.extname(file) || '.html';
-  res.writeHead(200, { 'content-type': TYPES[ext] || 'application/octet-stream', 'cache-control': url.pathname.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache' });
-  res.end(body);
+  const range = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range || ''));
+  if (range && body.length) {   // video seeking (Safari needs byte ranges for mp4)
+    const start = range[1] ? Number(range[1]) : Math.max(0, body.length - Number(range[2]));
+    const end = range[1] && range[2] ? Math.min(Number(range[2]), body.length - 1) : body.length - 1;
+    res.writeHead(206, { 'content-type': TYPES[ext] || 'application/octet-stream', 'content-range': `bytes ${start}-${end}/${body.length}`, 'accept-ranges': 'bytes', 'content-length': end - start + 1 });
+    return res.end(req.method === 'HEAD' ? undefined : body.subarray(start, end + 1));
+  }
+  res.writeHead(200, { 'accept-ranges': 'bytes', 'content-type': TYPES[ext] || 'application/octet-stream', 'cache-control': url.pathname.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache' });
+  res.end(req.method === 'HEAD' ? undefined : body);
 });
 
 const safeCode = (c) => (c === 1000 || (c >= 3000 && c <= 4999) ? c : 1000);

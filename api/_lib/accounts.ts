@@ -1,5 +1,5 @@
 // Shared server code for accounts: Google ID-token check and Firestore (aifuels-labs, Native mode).
-// Env: GOOGLE_CLIENT_ID (OAuth web client), GCP_SA_JSON (service-account key JSON), ADMIN_EMAILS (comma list).
+// Env: GOOGLE_CLIENT_ID (OAuth web client), ADMIN_EMAILS (comma list); GCP_SA_JSON only when running outside Google Cloud.
 import { OAuth2Client } from 'google-auth-library';
 import { Firestore } from '@google-cloud/firestore';
 
@@ -8,7 +8,10 @@ let db: Firestore | null = null;
 export function fs() {
   if (!db) {
     const sa = JSON.parse(process.env.GCP_SA_JSON || '{}');
-    db = new Firestore({ projectId: sa.project_id || 'aifuels-labs', credentials: { client_email: sa.client_email, private_key: sa.private_key }, preferRest: true });
+    // On Cloud Run the attached service account is used (no key); GCP_SA_JSON is only for local runs.
+    db = sa.client_email
+      ? new Firestore({ projectId: sa.project_id || 'aifuels-labs', credentials: { client_email: sa.client_email, private_key: sa.private_key }, preferRest: true })
+      : new Firestore({ projectId: process.env.GCP_PROJECT || 'aifuels-labs', preferRest: true });
   }
   return db;
 }

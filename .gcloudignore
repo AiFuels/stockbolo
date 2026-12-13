@@ -1,0 +1,7 @@
+node_modules
+dist
+server/api
+.env*
+.vercel
+.git
+proxy/node_modules
