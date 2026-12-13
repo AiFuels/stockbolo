@@ -1,6 +1,7 @@
 // Supplier map on the Google Maps JavaScript API. Pins and distance labels are
 // HTML overlays so they share the .pin / .dist styles with the Leaflet fallback.
 import { CAFE_POS, distanceKm, avgMins, onTimeRate, type State } from './store';
+const CAFE_SVG = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M16 10h1.5a2.5 2.5 0 0 1 0 5H16M8 3v3M12 3v3"/></svg>';
 
 export const GMAPS_KEY: string = import.meta.env.VITE_GMAPS_KEY || '';
 
@@ -60,7 +61,7 @@ export async function renderGoogleMap(el: HTMLElement, s: State): Promise<void> 
       center: CAFE_POS, zoom: 13, disableDefaultUI: true, zoomControl: false, gestureHandling: 'cooperative', clickableIcons: false,
       styles: [{ featureType: 'poi', stylers: [{ visibility: 'off' }] }, { featureType: 'transit', stylers: [{ visibility: 'off' }] }, { elementType: 'geometry', stylers: [{ saturation: -45 }] }],
     });
-    overlay(g, gmap, CAFE_POS, pinHtml('cafe', '☕'), 'pin').setTitle('Kesar Café (you)');
+    overlay(g, gmap, CAFE_POS, pinHtml('cafe', CAFE_SVG), 'pin').setTitle('Kesar Café (you)');
     const dash = { path: 'M 0,-1 0,1', strokeOpacity: .4, strokeColor: '#1f1a13', scale: 2 };
     const bounds = new g.maps.LatLngBounds(); bounds.extend(CAFE_POS);
     for (const sp of s.suppliers) {

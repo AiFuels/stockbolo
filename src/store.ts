@@ -245,7 +245,7 @@ export const tools = {
     o.status = 'delivered'; o.deliveredAt = Date.now(); o.onTime = !!args.on_time;
     s.history.push({ po: o.id, date: new Date().toISOString().slice(0, 10), onTime: !!args.on_time, mins: Math.round(avgMins(s) + (args.on_time ? -2 : 55)) });
     for (const l of o.lines) { const it = state.items.find((i) => i.id === l.item); if (it) it.qty = round(it.qty + l.qty); }
-    log('mark_delivered', args, true, `${o.id} ${args.on_time ? 'on time ✓' : 'LATE ✗'} · ${s.name.split(' ')[0]} ${Math.round(before * 10)}/10 → ${Math.round(onTimeRate(s) * 10)}/10 · stock added`, by);
+    log('mark_delivered', args, true, `${o.id} ${args.on_time ? 'on time' : 'LATE'} · ${s.name.split(' ')[0]} ${Math.round(before * 10)}/10 → ${Math.round(onTimeRate(s) * 10)}/10 · stock added`, by);
     commit();
     return { ok: true, supplier: s.name, on_time_before: `${Math.round(before * 10)}/10`, on_time_now: `${Math.round(onTimeRate(s) * 10)}/10`, stock_added: o.lines.map((l) => `${l.name} +${l.qty}${l.unit}`) };
   },
@@ -260,8 +260,8 @@ export const tools = {
 
 export function orderText(o: Order, s: Supplier) {
   const first = s.owner.split(' ')[1] || s.owner;
-  return `Namaste ${first} ji 🙏\n${CAFE} se order *${o.id}*:\n` +
+  return `Namaste ${first} ji,\n${CAFE} se order *${o.id}*:\n` +
     o.lines.map((l) => `• ${l.name.split(' (')[0]} — ${l.qty} ${l.unit} @ ₹${l.rate}`).join('\n') +
-    `\n*Total: ${fmt(o.total)}*\nKal subah 9 baje tak delivery chahiye. Please confirm 👍`;
+    `\n*Total: ${fmt(o.total)}*\nKal subah 9 baje tak delivery chahiye. Please confirm.`;
 }
 export { fmt };

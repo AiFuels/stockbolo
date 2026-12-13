@@ -59,7 +59,7 @@ const agent = new Agent({
     if (waitingFirstAudio) { waitingFirstAudio = false; const ms = Math.round(performance.now() - releasedAt); if (ms > 0 && ms < 8000) setLatency(ms); }
     speaker?.play(b);
   },
-  interrupted: () => { speaker?.stop(); if (mode === 'auto') sysNote('↯ interrupted', 'cut'); },
+  interrupted: () => { speaker?.stop(); if (mode === 'auto') sysNote('Interrupted', 'cut'); },
   turnDone: () => { cur = null; if (mode === 'auto') waitingFirstAudio = true; },
   toolEvent: (name, args, result) => {
     if (name === 'draft_purchase_order' && result?.ok) switchTab('orders');
@@ -117,7 +117,7 @@ function down() {
   if (mode === 'auto') { muted = !muted; mic.live = !muted; setPtt('ready'); return; }
   if (talking) return;
   talking = true;
-  if (speaker?.speaking) { speaker.stop(); sysNote('↯ interrupted', 'cut'); }
+  if (speaker?.speaking) { speaker.stop(); sysNote('Interrupted', 'cut'); }
   cur = null;
   mic.ctx?.resume();
   agent.startTalking();
@@ -227,7 +227,7 @@ function renderOrders(s: State) {
   const pending = s.orders.filter((o) => o.status === 'pending').length;
   $('pendingCount').textContent = pending ? String(pending) : '';
   const el = $('tab-orders');
-  if (!s.orders.length) { el.innerHTML = `<div class="blank"><div class="ic">✓</div><b>No orders yet</b><p>When stock runs low, StockBolo drafts an order here. Nothing goes to a supplier until you approve.</p></div>`; return; }
+  if (!s.orders.length) { el.innerHTML = `<div class="blank"><div class="ic">${ICON.check}</div><b>No orders yet</b><p>When stock runs low, StockBolo drafts an order here. Nothing goes to a supplier until you approve.</p></div>`; return; }
   el.querySelector('.blank')?.remove();
   const html = s.orders.map((o) => {
     const sup = s.suppliers.find((x) => x.id === o.supplier)!;
@@ -238,7 +238,7 @@ function renderOrders(s: State) {
       <ul class="lines">${o.lines.map((l) => `<li><span>${esc(l.name)}</span><span>${l.qty} ${l.unit} × ₹${l.rate}</span><b>${fmt(l.qty * l.rate)}</b></li>`).join('')}</ul>
       ${o.reason ? `<p class="why">“${esc(o.reason)}”</p>` : ''}
       ${o.status === 'pending' ? `<div class="gate"><span>Needs your approval</span><div><button class="no" data-act="reject">Reject</button><button class="yes" data-act="approve">Approve & send</button></div></div>` : ''}
-      ${o.approvedBy && o.status !== 'pending' ? `<div class="by">✓ ${esc(o.approvedBy)} · ${time(o.approvedAt!)}</div>` : ''}
+      ${o.approvedBy && o.status !== 'pending' ? `<div class="by">${ICON.check} ${esc(o.approvedBy)} · ${time(o.approvedAt!)}</div>` : ''}
       ${o.message ? `<div class="wa"><div class="wa-h"><span class="wa-av">${esc(sup.owner[0])}</span><div><b>Message preview (not sent)</b><small>To ${esc(sup.owner)} · ${esc(sup.phone)}</small></div></div><div class="wa-body"><div class="bubble">${waFormat(o.message)}<span class="meta">${time(o.placedAt!).slice(0, 5)}</span></div></div></div>` : ''}
       ${o.status === 'placed' ? `<div class="deliv"><span>Delivery arrived?</span><div><button class="late" data-act="late">Late</button><button class="ontime" data-act="ontime">On time</button></div></div>` : ''}
       ${o.status === 'delivered' ? `<div class="done-note ${o.onTime ? 'ok' : 'bad'}">${o.onTime ? 'Delivered on time' : 'Delivered late'} · punctuality record updated</div>` : ''}
@@ -280,7 +280,7 @@ function renderMap(s: State) {
   if (!map) {
     map = L.map('map', { zoomControl: false, attributionControl: true, scrollWheelZoom: false });
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap contributors' }).addTo(map);
-    L.marker([CAFE_POS.lat, CAFE_POS.lng], { icon: pinIcon('cafe', '☕') }).addTo(map).bindTooltip('Kesar Café (you)', { direction: 'top', offset: [0, -28] });
+    L.marker([CAFE_POS.lat, CAFE_POS.lng], { icon: pinIcon('cafe', ICON.cafe) }).addTo(map).bindTooltip('Kesar Café (you)', { direction: 'top', offset: [0, -28] });
     for (const sp of s.suppliers) {
       L.polyline([[CAFE_POS.lat, CAFE_POS.lng], [sp.lat, sp.lng]], { color: '#1f1a13', weight: 2, opacity: .35, dashArray: '4 6' }).addTo(map)
         .bindTooltip(`${distanceKm(sp)} km · ~${avgMins(sp)} min`, { permanent: true, direction: 'center', className: 'dist' });
@@ -341,16 +341,30 @@ function renderLog(s: State) {
   lastLogId = s.log[0]?.id || 0;
 }
 
+// Small line icons (stroke uses currentColor), used instead of emoji.
+const svg = (d: string) => `<svg class="icn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const ICON: Record<string, string> = {
+  box: svg('<path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/>'),
+  pen: svg('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>'),
+  alert: svg('<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/>'),
+  scale: svg('<path d="M12 3v18M5 21h14M4 8h16"/><path d="M4 8l-2.5 6a3 3 0 0 0 5 0zM20 8l-2.5 6a3 3 0 0 0 5 0z"/>'),
+  doc: svg('<path d="M6 3h9l4 4v14H6z"/><path d="M9 12h6M9 16h6M14 3v5h5"/>'),
+  check: svg('<path d="M4 12.5 9.5 18 20 6"/>'),
+  send: svg('<path d="M3 11.5 21 3l-8.5 18-2-7.5z"/>'),
+  truck: svg('<path d="M2 6h11v10H2zM13 10h4l4 4v2h-8z"/><circle cx="6.5" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>'),
+  list: svg('<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>'),
+  cafe: svg('<path d="M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M16 10h1.5a2.5 2.5 0 0 1 0 5H16M8 3v3M12 3v3"/>'),
+};
 const TOOLS: [string, string, string, 'read' | 'write' | 'gate', string][] = [
-  ['get_stock', '📦', 'Read stock for any item, in Hindi, Marathi or English names', 'read', 'Read only'],
-  ['update_stock', '✍️', 'Save the counted stock', 'write', 'Only after read-back + “haan” · repeat-safe'],
-  ['get_low_stock', '⚠️', 'Find what is at or below reorder level', 'read', 'Read only'],
-  ['compare_suppliers', '⚖️', 'Rank suppliers on punctuality, price, delivery time and availability', 'read', 'Read only'],
-  ['draft_purchase_order', '📝', 'Draft an order for one supplier', 'write', 'Stays pending · no duplicates'],
-  ['approve_order', '✅', 'Record the owner’s spoken approval', 'gate', 'Only on the owner’s clear yes · exact words kept'],
-  ['place_order', '💬', 'Send the approved order to the supplier', 'gate', 'Refused unless approved · never sends twice'],
-  ['mark_delivered', '🚚', 'Record a delivery as on time or late', 'write', 'Updates punctuality, delivery time and stock'],
-  ['list_orders', '📋', 'Recent orders and their status', 'read', 'Read only'],
+  ['get_stock', ICON.box, 'Read stock for any item, in Hindi, Marathi or English names', 'read', 'Read only'],
+  ['update_stock', ICON.pen, 'Save the counted stock', 'write', 'Only after read-back + “haan” · repeat-safe'],
+  ['get_low_stock', ICON.alert, 'Find what is at or below reorder level', 'read', 'Read only'],
+  ['compare_suppliers', ICON.scale, 'Rank suppliers on punctuality, price, delivery time and availability', 'read', 'Read only'],
+  ['draft_purchase_order', ICON.doc, 'Draft an order for one supplier', 'write', 'Stays pending · no duplicates'],
+  ['approve_order', ICON.check, 'Record the owner’s spoken approval', 'gate', 'Only on the owner’s clear yes · exact words kept'],
+  ['place_order', ICON.send, 'Send the approved order to the supplier', 'gate', 'Refused unless approved · never sends twice'],
+  ['mark_delivered', ICON.truck, 'Record a delivery as on time or late', 'write', 'Updates punctuality, delivery time and stock'],
+  ['list_orders', ICON.list, 'Recent orders and their status', 'read', 'Read only'],
 ];
 const lastCounts: Record<string, number> = {};
 function renderTools(s: State) {
