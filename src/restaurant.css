@@ -240,3 +240,9 @@
   #guide { transform: translateX(50%); }
   .camera button { width: min(11.2vw, 42px); }
 }
+
+/* No-3D view: a still picture of the café; the station buttons still open every section. */
+.floor.flat { background: #805137 url(/cafe-still.jpg) center / cover no-repeat; }
+.floor.flat #restaurant { display: none; }
+.floor.flat .floor-status { bottom: 122px; max-width: min(92vw, 520px); width: auto; pointer-events: auto; }
+.floor-status .link { background: none; border: 0; color: #ffd27a; font: inherit; text-decoration: underline; cursor: pointer; padding: 0 0 0 4px; }

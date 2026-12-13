@@ -3,6 +3,24 @@ import { themes } from './world/themes';
 import type { createCafe } from './cafe';
 import { signIn, signOut, api, esc, when, returning } from './gauth';
 
+// Decide how much 3D this device can take before downloading the 3D code at all.
+// 'none': no WebGL, a software renderer, or the owner chose the simple view.
+function gpuTier(): 'none' | 'low' | 'high' {
+  try { if (localStorage.getItem('stockbolo:3d') === 'off') return 'none'; } catch { /* private browsing */ }
+  const c = document.createElement('canvas');
+  const gl = (c.getContext('webgl2', { failIfMajorPerformanceCaveat: true }) || c.getContext('webgl', { failIfMajorPerformanceCaveat: true })) as WebGLRenderingContext | null;
+  if (!gl) return 'none';
+  const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+  const name = String(dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)).toLowerCase();
+  gl.getExtension('WEBGL_lose_context')?.loseContext();
+  if (/swiftshader|llvmpipe|softpipe|basic render|software/.test(name)) return 'none';
+  const nav = navigator as any;
+  const weak = (nav.deviceMemory && nav.deviceMemory <= 4) || (navigator.hardwareConcurrency || 8) <= 4 || nav.connection?.saveData
+    || matchMedia('(pointer: coarse)').matches || /intel\(r\) (hd|uhd) graphics [2-6]\d\d\b|mali-[gt][0-7]\d\b|adreno \(tm\) [3-5]\d\d/.test(name);
+  return weak ? 'low' : 'high';
+}
+
+
 const main = document.getElementById('main')!;
 const whoEl = document.getElementById('who')!;
 let D: { items: any[]; suppliers: any[]; orders: any[] } = { items: [], suppliers: [], orders: [] };
@@ -223,6 +241,7 @@ function mountFloor(org: string) {
     'Evening': 'M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z',
     'How to play': 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM9.5 9a2.5 2.5 0 1 1 4 2l-1.5 1.5v.5M12 16.5h.01',
     'Themes': 'M12 3a9 9 0 1 0 0 18c4 0-1-6 4-6h2c5 0 4-12-6-12ZM7 12h.1M10 8h.1M15 8h.1M18 11h.1',
+    'Simple view': 'M4 5h16v14H4zM4 9h16M9 9v10',
   };
   main.innerHTML = `<div class="floor">
     <canvas id="restaurant" tabindex="0" aria-label="Explore the café. Arrow keys rotate, plus and minus zoom, Home resets the camera."></canvas>
@@ -272,19 +291,32 @@ function mountFloor(org: string) {
     if (!(e.target as Element).closest('#themes, button[title="Themes"]')) palette.hidden = true;
   });
   const canvas = document.getElementById('restaurant') as HTMLCanvasElement;
-  const fallback = () => {
+  const tier = gpuTier();
+  const fallback = (why = '3D is turned off on this device') => {
+    game?.stop?.();
+    game = undefined;
+    main.querySelector('.floor')!.classList.add('flat');
     status.hidden = false;
-    status.textContent = '3D is unavailable. Use the stations below to manage your café.';
+    status.innerHTML = `${why}. Use the stations below to manage your café.${tier !== 'none' || why.startsWith('3D is turned off') ? ' <button class="link" id="try3d">Show 3D</button>' : ''}`;
+    document.getElementById('try3d')?.addEventListener('click', () => { try { localStorage.removeItem('stockbolo:3d'); } catch {} location.reload(); });
     main.querySelector<HTMLElement>('.camera')!.hidden = true;
     palette.hidden = guide.hidden = true;
   };
-  canvas.addEventListener('webglcontextlost', fallback);
+  canvas.addEventListener('webglcontextlost', () => fallback('3D stopped on this device'));
   canvas.addEventListener('webglcontextrestored', () => location.reload());
+  button('Simple view').onclick = () => { try { localStorage.setItem('stockbolo:3d', 'off'); } catch {} fallback(); };
+  if (tier === 'none') {
+    let off = false;
+    try { off = localStorage.getItem('stockbolo:3d') === 'off'; } catch {}
+    fallback(off ? '3D is turned off on this device' : 'This device can’t show the 3D café');
+    return;
+  }
   import('./cafe').then(({createCafe}) => {
     if (!canvas.isConnected) return;
     game = createCafe(canvas,document.getElementById('tip')!,{
       announce,
       lighting: evening => button('Evening').setAttribute('aria-pressed',String(evening)),
+      tooSlow: () => fallback('3D was too slow on this device'),
       navigate(action) {
         if (action === 'theme') return toggleThemes();
         if (action.startsWith('item:')) {
@@ -295,7 +327,7 @@ function mountFloor(org: string) {
           location.hash = 'orders';
         } else location.hash = action;
       },
-    });
+    }, tier);
     let saved: string | null = null;
     try { saved = localStorage.getItem(key); } catch { /* private browsing */ }
     choose(saved && Object.hasOwn(themes,saved) ? saved : 'courtyard');
@@ -308,7 +340,7 @@ function mountFloor(org: string) {
     button('Evening').onclick = () => game?.timeOfDay();
     game.sync(D.items,D.orders.filter(o => o.status === 'approved').length,tab,false);
     status.hidden = true;
-  }).catch(error => { console.error(error); fallback(); });
+  }).catch(error => { console.error(error); fallback('This device can’t show the 3D café'); });
 }
 
 async function loadTeam() {
