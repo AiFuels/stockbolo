@@ -1,0 +1,95 @@
+{
+  "note": "Synthetic responses in the shape of Places API (New) places:searchText, used by tests/integration/places.int.ts instead of billed Google calls. Names, numbers and ids are made up.",
+  "request": {
+    "textQuery": "dairy wholesaler",
+    "center": {
+      "lat": 18.5135,
+      "lng": 73.878
+    }
+  },
+  "response": {
+    "places": [
+      {
+        "id": "fixture-11",
+        "displayName": {
+          "text": "Fixture Camp Dairy",
+          "languageCode": "en"
+        },
+        "formattedAddress": "Camp, Pune, Maharashtra 411001, India",
+        "shortFormattedAddress": "Camp, Pune",
+        "location": {
+          "latitude": 18.515,
+          "longitude": 73.88
+        },
+        "rating": 4.3,
+        "userRatingCount": 120,
+        "currentOpeningHours": {
+          "openNow": true
+        },
+        "regularOpeningHours": {
+          "weekdayDescriptions": [
+            "Monday: 6:00 AM – 10:00 PM",
+            "Tuesday: 6:00 AM – 10:00 PM"
+          ]
+        },
+        "nationalPhoneNumber": "020 0000 00011",
+        "googleMapsUri": "https://maps.google.com/?cid=fixture-11",
+        "businessStatus": "OPERATIONAL"
+      },
+      {
+        "id": "fixture-12",
+        "displayName": {
+          "text": "Fixture Paneer House",
+          "languageCode": "en"
+        },
+        "formattedAddress": "Camp, Pune, Maharashtra 411001, India",
+        "shortFormattedAddress": "Camp, Pune",
+        "location": {
+          "latitude": 18.508,
+          "longitude": 73.875
+        },
+        "rating": 4.6,
+        "userRatingCount": 310,
+        "currentOpeningHours": {
+          "openNow": true
+        },
+        "regularOpeningHours": {
+          "weekdayDescriptions": [
+            "Monday: 6:00 AM – 10:00 PM",
+            "Tuesday: 6:00 AM – 10:00 PM"
+          ]
+        },
+        "nationalPhoneNumber": "020 0000 00012",
+        "googleMapsUri": "https://maps.google.com/?cid=fixture-12",
+        "businessStatus": "OPERATIONAL"
+      },
+      {
+        "id": "fixture-13",
+        "displayName": {
+          "text": "Fixture Gokul Wholesale",
+          "languageCode": "en"
+        },
+        "formattedAddress": "Rasta Peth, Pune, Maharashtra 411001, India",
+        "shortFormattedAddress": "Rasta Peth, Pune",
+        "location": {
+          "latitude": 18.52,
+          "longitude": 73.87
+        },
+        "rating": 4.0,
+        "userRatingCount": 40,
+        "currentOpeningHours": {
+          "openNow": true
+        },
+        "regularOpeningHours": {
+          "weekdayDescriptions": [
+            "Monday: 6:00 AM – 10:00 PM",
+            "Tuesday: 6:00 AM – 10:00 PM"
+          ]
+        },
+        "nationalPhoneNumber": "020 0000 00013",
+        "googleMapsUri": "https://maps.google.com/?cid=fixture-13",
+        "businessStatus": "OPERATIONAL"
+      }
+    ]
+  }
+}

@@ -22,7 +22,10 @@
 - Node 22 (`.nvmrc`, `engines`), the same major as the `node:22-slim` image.
 - `npm run dev:server` (bundles api/ and runs server/server.mjs on :8080) plus `npm run dev` (Vite on :5173,
   forwarding /api and the /live WebSocket to :8080). There is no separate dev API; dev runs the prod server code.
-- Before pushing: `npm run typecheck`, `npm test` (no credentials), `npm run build` (runs typecheck first).
-  `npm run test:int` / `test:roles` / `test:places` hit the real Firestore and need `GCP_SA_JSON`.
+- Before pushing: `npm run typecheck`, `npm run lint`, `npm test` (no credentials), `npm run build` (runs typecheck first).
+  CI (`.github/workflows/ci.yml`, required check `ci`) runs the same on every PR.
+- `npm run test:int:emu` runs the role and places tests (tests/integration) against the Firestore emulator (needs Java 21);
+  they refuse to run without it. Places replays tests/integration/fixtures/places; `test:places:live` calls the real API.
+- `npm run test:e2e`: Playwright smoke test of the built page (tests/e2e). Lint is Biome (biome.json, formatter off).
 - Runtime deps are only what server/server.mjs and the bundled api/ import (firestore, google-auth-library, ws).
   Everything the browser bundle uses (three, leaflet) and every tool is a devDependency, so the image stays lean.

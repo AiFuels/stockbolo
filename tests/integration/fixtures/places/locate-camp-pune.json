@@ -1,0 +1,21 @@
+{
+  "note": "Synthetic responses in the shape of Places API (New) places:searchText, used by tests/integration/places.int.ts instead of billed Google calls. Names, numbers and ids are made up.",
+  "request": {
+    "textQuery": "Camp, Pune"
+  },
+  "response": {
+    "places": [
+      {
+        "displayName": {
+          "text": "Camp",
+          "languageCode": "en"
+        },
+        "formattedAddress": "Camp, Pune, Maharashtra, India",
+        "location": {
+          "latitude": 18.5135,
+          "longitude": 73.878
+        }
+      }
+    ]
+  }
+}

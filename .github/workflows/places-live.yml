@@ -1,0 +1,28 @@
+# Opt-in, manual only: the places test against the real Places API (at most 3 billed calls), with
+# Firestore still on the emulator. Needs the PLACES_KEY repository secret (copy it from Infisical /stockbolo).
+name: places-live
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  places-live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm ci
+      - run: npx -y firebase-tools@15.39.0 emulators:exec --only firestore --project demo-stockbolo "npm run test:places:live"
+        env:
+          PLACES_KEY: ${{ secrets.PLACES_KEY }}
