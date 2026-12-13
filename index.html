@@ -39,7 +39,7 @@
         <div><div class="name">StockBolo</div><div class="sub" id="subtitle">Kesar Café · demo kitchen</div></div>
       </div>
       <div class="top-right">
-        <div class="noisebox"><button class="toggle" id="noise" aria-pressed="false" title="Kitchen noise: test the voice agent over a busy kitchen"><span class="sw"></span><span>Kitchen noise</span></button><input type="range" id="noiseVol" min="0" max="1" step="0.05" value="0.6" aria-label="Kitchen noise volume" title="Kitchen noise volume"></div>
+        <div class="noisebox"><button class="toggle" id="noise" aria-pressed="false" aria-label="Kitchen noise" title="Kitchen noise: test the voice agent over a busy kitchen"><svg class="nz" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg><span class="sw"></span><span>Kitchen noise</span></button><input type="range" id="noiseVol" min="0" max="1" step="0.05" value="0.6" aria-label="Kitchen noise volume" title="Kitchen noise volume"></div>
         <div id="who"><button class="signin-btn" id="signinBtn">Sign in</button></div>
       </div>
     </header>
@@ -72,7 +72,7 @@
               <button class="cap-toggle" id="capToggle" title="Show or hide the conversation" aria-label="Show or hide the conversation"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg></button></div>
             <div class="transcript" id="transcript">
               <div class="empty">
-                <p>Tap the mascot and say</p>
+                <p>Things you can say</p>
                 <ol class="tries">
                   <li><span>Count</span><q>Paneer 2 kilo bacha, doodh khatam, tamatar 5 kilo</q></li>
                   <li><span>Correct</span><q>Nahi, paneer 3 kilo</q></li>
@@ -96,7 +96,7 @@
                   <ellipse class="m-cheek" cx="34" cy="74" rx="6" ry="3.5"/><ellipse class="m-cheek" cx="86" cy="74" rx="6" ry="3.5"/>
                   <ellipse class="m-mouth" id="mouth" cx="60" cy="80" rx="8" ry="3"/>
                 </svg>
-              <span class="ptt-label" id="pttLabel">Tap to start</span>
+              <span class="ptt-label" id="pttLabel"></span>
             </button>
           </div>
         </section>

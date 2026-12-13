@@ -82,7 +82,7 @@ type PttState = 'idle' | 'connecting' | 'ready' | 'talking' | 'auto' | 'muted';
 function setPtt(st: 'idle' | 'connecting' | 'ready' | 'talking') {
   const s2: PttState = st === 'ready' && mode === 'auto' ? (muted ? 'muted' : 'auto') : st;
   ptt.dataset.state = s2;
-  pttLabel.textContent = { idle: 'Tap to start', connecting: 'Connecting…', ready: 'Listening', talking: 'Listening…', auto: 'Listening', muted: 'Muted' }[s2];
+  pttLabel.textContent = { idle: '', connecting: 'Connecting…', ready: 'Listening', talking: 'Listening…', auto: 'Listening', muted: 'Muted' }[s2];
   hint.textContent = { idle: '', connecting: 'Opening Gemini Live…', ready: 'Just talk', talking: 'Just talk', auto: 'Listening · just talk', muted: 'Muted · tap the mascot to listen' }[s2];
 }
 function applyMode() {

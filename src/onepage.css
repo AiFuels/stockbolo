@@ -171,3 +171,6 @@ body.caps-off .v-head .hint { display: none; }
 .dd-list.sheet { position: fixed; left: 0; right: 0; bottom: 0; top: auto; max-height: 60dvh; border-radius: 18px 18px 0 0; padding: 10px 10px max(14px, env(safe-area-inset-bottom)); }
 .dd-list.sheet::before { content: ''; display: block; width: 40px; height: 4px; border-radius: 2px; background: var(--line2); margin: 0 auto 8px; }
 .dd-list.sheet li { padding: 12px; }
+.game .noisebox .nz { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.game .noisebox .nz path:first-child { fill: currentColor; }
+.ptt-label:empty { display: none; }
