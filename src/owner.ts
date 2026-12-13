@@ -221,6 +221,8 @@ function mountFloor(org: string) {
   const button = (name: string) => main.querySelector<HTMLButtonElement>(`button[title="${name}"]`)!;
   const key = 'stockbolo:theme:' + org;
   const choose = (theme: Venue) => {
+    clearTimeout(toastTimer);
+    document.getElementById('notice')!.hidden = true;
     game?.style(theme);
     document.body.dataset.venue = theme;
     trigger.querySelector('span')!.textContent = themes[theme].name;

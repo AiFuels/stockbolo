@@ -158,14 +158,14 @@ export function createCafe(canvas: HTMLCanvasElement, tooltip: HTMLElement, even
   function select(x: number, y: number) {
     const hit = pick(x,y);
     if (!hit) return;
-    const action = hit.target.userData.action;
+    const { action, feedback } = hit.target.userData;
     switch (action) {
       case 'walk': cat.go(hit.point.x,hit.point.z); break;
       case 'pet': cat.pet(); events.announce('Purr…'); break;
       case 'lights': lit = !lit; lighting(); break;
       case 'time': timeOfDay(); break;
-      case 'tea': kitchen.serve(elapsed); events.announce(themes[theme].serve); break;
-      case 'cook': kitchen.stir(elapsed); events.announce(themes[theme].cook); break;
+      case 'tea': kitchen.serve(elapsed); events.announce(feedback ?? themes[theme].serve); break;
+      case 'cook': kitchen.stir(elapsed); events.announce(feedback ?? themes[theme].cook); break;
       case 'bell':
       case 'greet': people.greet(); events.announce('Namaste!'); break;
       case 'garden':

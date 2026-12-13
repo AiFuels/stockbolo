@@ -108,7 +108,7 @@ function sign(cart: T.Group) {
 
 function puriCase(cart: T.Group) {
   const display = group(cart, -1.362, 1.05, .025);
-  tag(display, 'tea', 'Serve pani puri');
+  tag(display, 'tea', 'Serve pani puri', 'Pani puri is ready!');
   for (const x of sides) for (const z of sides) box(display, steel, .63*x, .384, .422*z, .047, .768, .047);
   box(display, sea, 0, .762, 0, 1.39, .089, .933, .034);
   box(display, gold, 0, .766, .476, 1.344, .046, .02);
@@ -177,7 +177,7 @@ function tawaStall(parent: T.Group) {
   box(spatula, steel, 0, 0, 0, .229, .02, .239);
   rod(spatula, iron, [.084,0,.084], [.434,.19,.434], .035);
   const kettle = group(stall, .552, 1.057, .05);
-  tag(kettle, 'tea', 'Pour cutting chai');
+  tag(kettle, 'tea', 'Pour cutting chai', 'Cutting chai is ready!');
   ball(kettle, steel, 0, .249, 0, .329, .256, .327);
   cyl(kettle, iron, 0, .467, 0, .228, .186, .064);
   ball(kettle, '#6c3925', 0, .532, 0, .065);

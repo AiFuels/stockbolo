@@ -153,7 +153,7 @@ function cup(parent: T.Group, x: number, y: number, z: number, color = porcelain
 
 function espressoMachine(parent: T.Group) {
   const bar = group(parent, -1.34, 1.062, -.045);
-  tag(bar, 'cook', 'Pull a double espresso');
+  tag(bar, 'cook', 'Pull a double espresso', 'Pulling a double espresso');
   box(bar, ink, 0, .105, 0, 1.56, .18, .88, .06);
   box(bar, silver, 0, .197, .2, 1.38, .025, .48);
   box(bar, ink, 0, .452, -.24, 1.5, .66, .39, .055);
@@ -262,7 +262,7 @@ function preparation(parent: T.Group) {
 
 function roaster(parent: T.Group) {
   const unit = group(parent, 2.03, 0, -3.08);
-  tag(unit, 'cook', 'Roast coffee beans');
+  tag(unit, 'cook', 'Roast coffee beans', 'Roasting a fresh batch');
   box(unit, steel, 0, .11, 0, 2.15, .22, 1.82, .08);
   box(unit, ink, .18, .74, -.21, 1.28, 1.17, 1.14, .09);
   const drum = group(unit, .19, 1.42, -.159);
