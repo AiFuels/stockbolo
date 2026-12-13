@@ -96,12 +96,18 @@ export default {
       }
       try { up.send(data); } catch {}
     });
+    // Meter: keep the Worker alive until each usage write lands (the socket may close first).
+    const meter = async (d: any) => {
+      try {
+        const raw = typeof d === 'string' ? d : d instanceof ArrayBuffer ? new TextDecoder().decode(d) : await d.text(); // Google sends Blobs
+        if (!raw.includes('"usageMetadata"')) return;
+        const u = JSON.parse(raw).usageMetadata;
+        await addSpend(env, costOf(u), u.totalTokenCount || 0);
+      } catch (err) { console.log('meter failed', String(err)); }
+    };
     up.addEventListener('message', (e) => {
       try { server.send(e.data); } catch {}
-      const raw = typeof e.data === 'string' ? e.data : new TextDecoder().decode(e.data as ArrayBuffer);
-      if (raw.includes('"usageMetadata"')) {
-        try { const u = JSON.parse(raw).usageMetadata; ctx.waitUntil(addSpend(env, costOf(u), u.totalTokenCount || 0)); } catch {}
-      }
+      ctx.waitUntil(meter(e.data));
     });
     server.addEventListener('close', (e) => { try { up.close(safeCode(e.code), e.reason); } catch {} });
     up.addEventListener('close', (e) => { try { server.close(safeCode(e.code), (e.reason || '').slice(0, 120)); } catch {} });
