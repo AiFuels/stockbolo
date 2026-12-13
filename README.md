@@ -1,4 +1,6 @@
-# Bhandar — voice stock and ordering for café kitchens
+# Bhandar — the kitchen store-keeper you just talk to
+
+*Bhandar* (भंडार) is Hindi for a store room. Voice stock counts and supplier orders for café kitchens, built on Gemini Live.
 
 **Live:** https://bhandar-kitchen-agent.vercel.app · Built for *Build with Gemini* (YourStory × Google Cloud × Hack2skill), PS 02: deskless, vernacular operations.
 
