@@ -46,9 +46,10 @@ body.acc { overflow: auto; height: auto; }
 @media (max-width: 860px) { .acc .two { grid-template-columns: 1fr; } }
 
 /* Split-screen sign-in (/owner) */
-body.signin .wrap { max-width: none; padding: 0; }
+body.signin { overflow: hidden; }
+body.signin .wrap { max-width: none; padding: 0; margin: 0; }
 body.signin header.top { display: none; }
-.split { min-height: 100dvh; display: grid; grid-template-columns: 1.05fr 1fr; }
+.split { height: 100dvh; overflow: hidden; display: grid; grid-template-columns: 1.05fr 1fr; }
 .brandside { padding: 36px 48px; display: flex; flex-direction: column; gap: 32px; background: var(--bg, #f4f6f8); color: var(--text); border-right: 1px solid var(--line); }
 .bs-top { display: flex; align-items: center; gap: 10px; }
 .bs-top .name { color: var(--text); }
@@ -56,7 +57,8 @@ body.signin header.top { display: none; }
 .brandside h1 { font: 800 clamp(30px, 3.2vw, 44px)/1.05 var(--display); letter-spacing: -.025em; margin: 0; }
 .bs-sub { color: var(--muted); font-size: 16px; margin: 0 0 14px; }
 .shot { margin: 0; border-radius: 14px; overflow: hidden; border: 1px solid var(--line2, #e5e7eb); box-shadow: 0 1px 2px rgba(17,24,39,.06), 0 16px 32px -20px rgba(17,24,39,.3); background: #fff; }
-.shot img { display: block; width: 100%; height: auto; }
+.shot { justify-self: start; }
+.shot img { display: block; width: auto; max-width: 100%; height: auto; max-height: calc(100dvh - 320px); }
 .signside { display: grid; place-items: center; padding: 40px 24px; background: #fff; }
 .sbox { width: 100%; max-width: 360px; display: grid; gap: 14px; justify-items: center; text-align: center; }
 .sbox .sh { font: 800 30px/1.1 var(--display); letter-spacing: -.02em; color: var(--text); text-transform: none; }
@@ -67,7 +69,8 @@ body.signin header.top { display: none; }
 .demo { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); width: 100%; color: var(--saffron); font-weight: 700; font-size: 13.5px; text-decoration: none; }
 .demo:hover { text-decoration: underline; }
 @media (max-width: 900px) {
-  .split { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  body.signin { overflow: auto; }
+  .split { grid-template-columns: 1fr; grid-template-rows: auto 1fr; height: auto; min-height: 100dvh; overflow: visible; }
   .brandside { padding: 18px 20px; gap: 0; }
   .shot, .bs-sub { display: none; }
   .bs-body { margin: 10px 0 0; gap: 0; }
