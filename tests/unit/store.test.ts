@@ -145,6 +145,18 @@ describe('update_stock and log_wastage', () => {
     assert.equal(r(t.log_wastage({ items: [{ item: 'paneer', qty: 'x' }], read_back_confirmed: true })).ok, false);
     assert.equal(r(t.log_wastage({ items: [{ item: 'zzz', qty: 1 }], read_back_confirmed: true })).ok, false);
   });
+  test('wastage of an item with no stock records nothing and sends no command', () => {
+    const { store, t } = fresh();
+    t.update_stock({ updates: [{ item: 'paneer', qty: 0 }], read_back_confirmed: true });
+    const sent: Command[][] = [];
+    store.hydrate(store.getState());
+    store.onCommands((c) => sent.push(c));
+    const before = store.getState().waste?.length || 0;
+    const res = r(t.log_wastage({ items: [{ item: 'paneer', qty: 1, reason: 'spoiled' }], read_back_confirmed: true }));
+    assert.equal(res.ok, true);
+    assert.equal(store.getState().waste?.length || 0, before);
+    assert.equal(sent.length, 0);
+  });
   test('grams and millilitres convert; wastage is capped at stock and costed at the cheapest price', () => {
     const { store, t } = fresh();
     t.update_stock({ updates: [{ item: 'paneer', qty: 2500, unit: 'g' }, { item: 'doodh', qty: 500, unit: 'ml' }], read_back_confirmed: true });

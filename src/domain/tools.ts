@@ -386,6 +386,8 @@ export const REGISTRY = {
         if (w.qty == null || !Number.isFinite(raw) || raw <= 0) { invalid.push(w.item); continue; }
         const q = round(Math.min(toUnit(raw, w.unit, it), it.qty));
         const reason = (w.reason || 'not given').trim();
+        // Nothing left in stock: nothing to take off (and the server only records amounts above 0).
+        if (q <= 0) { done.push({ name: it.name, qty: 0, unit: it.unit, note: 'none in stock, nothing to take off', stock_now: it.qty, low: isLow(it) }); continue; }
         // A repeat of the same entry within two minutes is the agent retrying after an interruption, not new waste.
         const dup = waste.find((x) => x.item === it.id && x.qty === q && x.reason === reason && Date.now() - x.at < 120_000);
         if (dup) { done.push({ name: it.name, qty: q, unit: it.unit, note: 'already logged' }); continue; }

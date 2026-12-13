@@ -52,6 +52,7 @@ export function createStore(storage: Storage | null, channel?: () => Channel | n
   let guard: (tool: string) => string | null = () => null;
   let sink: CommandSink | null = null;
   let scheduled = false;
+  let fetchImpl = fetchJson;
   const listeners = new Set<(s: State) => void>();
 
   function load(): State {
@@ -90,7 +91,7 @@ export function createStore(storage: Storage | null, channel?: () => Channel | n
     st.log = st.log.slice(0, 200);
   }
   const cafe = () => effectiveCafe(cur());
-  const kitchen = (emit: (c: Command) => void): Kitchen => ({ state: cur(), cafe: cafe(), log, emit, fetchJson });
+  const kitchen = (emit: (c: Command) => void): Kitchen => ({ state: cur(), cafe: cafe(), log, emit, fetchJson: fetchImpl });
 
   // One guarded call: bad arguments and role refusals are logged but change nothing (no save, no command).
   // Read-only tools and calls that changed nothing only notify; the rest commit and send their commands.
@@ -126,6 +127,8 @@ export function createStore(storage: Storage | null, channel?: () => Channel | n
     /** Role rules for signed-in cafés: returns why a tool is refused, or null. */
     setGuard(g: (tool: string) => string | null) { guard = g; },
     onCommands(fn: CommandSink | null) { sink = fn; },
+    /** Signed-in cafés: how tools reach our API (with the caller's sign-in, so searches use the café's own location). */
+    setFetch(fn: FetchJson) { fetchImpl = fn; },
     log,
     resetDemo() { state = seed(); commit(); },
     /** A stock count typed on the Inventory book (same rules as a spoken one, logged as the person who counted). */
@@ -152,6 +155,7 @@ export const store = createStore(browserStorage(), browserChannel);
 export const { tools, getState, subscribe, hydrate, setGuard, log, resetDemo, countItem, findItem, findSupplier, findOrder } = store;
 export const cafe = store.cafe;
 export const onCommands = store.onCommands;
+export const setFetch = store.setFetch;
 
 // Café-aware helpers for the views. The café defaults to the current one.
 export const distanceKm = (s: Partial<LatLng>, c: CafeContext = cafe()) => geoDistance(s, c);

@@ -9,8 +9,8 @@ import { can as canRole, isRole, type Role } from '../shared/roles';
 import { norm } from '../shared/text';
 import { isReadOnly, minRoleOf } from './domain/tools';
 import type { Command, Item, LogEntry, Order, State, Supplier } from './domain/types';
-import { api } from './gauth';
-import { getState, hydrate, onCommands, setGuard } from './store';
+import { api, token } from './gauth';
+import { getState, hydrate, onCommands, setFetch, setGuard } from './store';
 
 export const POLL_MS = 15_000;
 const LOG_KEEP = 200;
@@ -166,6 +166,11 @@ export const can = (need: Role) => canRole(role, need);
 export async function loadCloud(opts: { org: string; role: string; error: (msg: string) => void }) {
   role = isRole(opts.role) ? opts.role : null;
   onError = opts.error;
+  // Tools that call our API (find_suppliers) go signed in, so they search near this café, not the demo one.
+  setFetch(async (url) => {
+    const r = await fetch(url, { headers: { authorization: `Bearer ${token()}` } });
+    return { ok: r.ok, status: r.status, body: await r.json().catch(() => ({})) };
+  });
   setGuard((tool) => (canRole(role, minRoleOf(tool)) ? null : 'Only a manager or the owner can do that. I have left it for them to approve.'));
   await queue; // let our own changes land first
   await reload();
