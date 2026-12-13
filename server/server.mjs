@@ -1,148 +1,190 @@
-// StockBolo on Cloud Run: one container serves the built app and pages, every /api route
-// (account, admin and config are bundled from api/ into server/api/ at build time) and the
-// Vertex AI Gemini Live WebSocket proxy.
-// Google credentials come from the service account attached to the Cloud Run service, via the
-// metadata server, so there is no key file anywhere.
+// @ts-check
+// StockBolo on Cloud Run: one container serves the built app and pages (static.mjs), every /api route
+// (account, admin, config and places are bundled from api/ into server/api/ at build time) and the
+// Vertex AI Gemini Live WebSocket proxy (live-proxy.mjs, rules in live-policy.mjs).
+// Google credentials come from the service account attached to the Cloud Run service (or, locally,
+// Application Default Credentials), so there is no key file anywhere.
 import http from 'node:http';
-import { createHmac, randomBytes } from 'node:crypto';
-import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
-import { brotliCompressSync, gzipSync, constants as Z } from 'node:zlib';
-import { WebSocketServer, WebSocket } from 'ws';
+import { GoogleAuth } from 'google-auth-library';
+import { flushLogs, log, logError } from './log.mjs';
+import { createLiveProxy } from './live-proxy.mjs';
+import { DEMO_SESSIONS_PER_DAY, MAX_LIVE_SESSIONS } from './live-policy.mjs';
+import { PROD, allowedOrigin, clientIp, isAdmin, mintTicket, rateLimiter, setSecurityHeaders, whoIs } from './security.mjs';
+import { loadStatic } from './static.mjs';
+import { flushUsage, initUsage, usageTotals } from './usage.mjs';
 
 const PORT = Number(process.env.PORT || 8080);
 const PROJECT = process.env.GCP_PROJECT || 'aifuels-labs';
 const REGION = process.env.GCP_REGION || 'us-central1';
 const LIVE_MODEL = process.env.LIVE_MODEL || 'gemini-live-2.5-flash-native-audio';
 const BUDGET = Number(process.env.CREDIT_BUDGET || 100);
-const SECRET = process.env.TICKET_SECRET || randomBytes(32).toString('hex'); // one instance signs and checks, so a random secret works
 const DIST = path.resolve(process.env.DIST || 'dist');
-const b64url = (b) => Buffer.from(b).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const SHUTDOWN_MS = 8000;
 
-// Credit meter, priced at list rates (USD per 1M tokens). In memory: resets when the instance restarts.
-const PRICE = { in: { TEXT: 0.5, AUDIO: 3, IMAGE: 3, VIDEO: 3 }, out: { TEXT: 2, AUDIO: 12 } };
-const meter = { usd: 0, tokens: 0, turns: 0, since: new Date().toISOString(), updated: undefined };
-function addUsage(u) {
-  let usd = 0;
-  for (const d of u?.promptTokensDetails || []) usd += (d.tokenCount || 0) * (PRICE.in[d.modality] ?? 0.5) / 1e6;
-  for (const d of u?.candidatesTokensDetails || u?.responseTokensDetails || []) usd += (d.tokenCount || 0) * (PRICE.out[d.modality] ?? 2) / 1e6;
-  if (!u?.promptTokensDetails && u?.promptTokenCount) usd += u.promptTokenCount * 0.5 / 1e6;
-  if (usd <= 0) return;
-  meter.usd += usd; meter.tokens += u.totalTokenCount || 0; meter.turns += 1; meter.updated = new Date().toISOString();
+// ---------- Config: production refuses to start half-configured ----------
+
+const REQUIRED = ['TICKET_SECRET', 'GOOGLE_CLIENT_ID', 'PLACES_KEY'];
+const missing = REQUIRED.filter((k) => !process.env[k]);
+if (PROD && missing.length) {
+  log('CRITICAL', `missing required config: ${missing.join(', ')}; refusing to start`);
+  await flushLogs();
+  process.exit(1);
 }
+if (missing.length) log('WARNING', `dev mode: ${missing.join(', ')} not set (tickets use a random secret; sign-in and supplier search are off)`);
+// LIVE_UPSTREAM_URL points the proxy at a fake Gemini for tests; never in production.
+const UPSTREAM = PROD ? undefined : process.env.LIVE_UPSTREAM_URL;
 
-let cached = null;
+process.on('unhandledRejection', (e) => logError(e, 'unhandledRejection'));
+process.on('uncaughtException', (e) => logError(e, 'uncaughtException'));
+
+// ---------- Google access token for Vertex (metadata server on Cloud Run, ADC locally) ----------
+
+const auth = new GoogleAuth({ scopes: ['https://www.googleapis.com/auth/cloud-platform'] });
 async function accessToken() {
-  if (cached && cached.exp - 300 > Date.now() / 1000) return cached.token;
-  const r = await fetch('http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token', { headers: { 'Metadata-Flavor': 'Google' } });
-  const j = await r.json();
-  if (!j.access_token) throw new Error('metadata token failed: ' + r.status);
-  cached = { token: j.access_token, exp: Date.now() / 1000 + (j.expires_in || 3600) };
-  return cached.token;
+  if (UPSTREAM) return '';
+  const t = await auth.getAccessToken(); // cached and refreshed by the library
+  if (!t) throw new Error('no access token');
+  return t;
 }
 
-const ticket = () => { const exp = String(Math.floor(Date.now() / 1000) + 120); return `${exp}.${b64url(createHmac('sha256', SECRET).update(exp).digest())}`; };
-const validTicket = (t) => {
-  const [exp, sig] = String(t || '').split('.');
-  return !!exp && !!sig && Number(exp) >= Date.now() / 1000 && b64url(createHmac('sha256', SECRET).update(exp).digest()) === sig;
-};
+// ---------- API modules, loaded before listen so the first visitor does not pay for it ----------
 
-const API = {
-  '/api/account': () => import('./api/account.js'),
-  '/api/admin': () => import('./api/admin.js'),
-  '/api/config': () => import('./api/config.js'),
-  '/api/places': () => import('./api/places.js'),
-};
-const PAGES = { '/admin': '/admin.html', '/demo': '/demo.html', '/posts': '/posts.html', '/privacy': '/privacy.html' };
+/** @typedef {(req: http.IncomingMessage, res: http.ServerResponse) => unknown} Handler */
+/** @type {Record<string, string>} */
+const API_FILES = { '/api/account': './api/account.js', '/api/admin': './api/admin.js', '/api/config': './api/config.js', '/api/places': './api/places.js' };
+/** @type {Record<string, Handler>} */
+const API = {};
+await Promise.all(Object.entries(API_FILES).map(async ([route, file]) => {
+  try { API[route] = /** @type {{ default: Handler }} */ (await import(file)).default; } catch (e) {
+    if (PROD) throw e;
+    log('WARNING', `${route} unavailable: run npm run build:api`, { error: e instanceof Error ? e.message : String(e) });
+  }
+}));
+await initUsage();
 
-const hits = new Map();
-const limited = (ip) => { const now = Date.now(); const r = (hits.get(ip) || []).filter((t) => now - t < 60_000); r.push(now); hits.set(ip, r); return r.length > 10; };
+const files = loadStatic(DIST);
+const live = createLiveProxy({ project: PROJECT, region: REGION, model: LIVE_MODEL, accessToken, upstreamUrl: UPSTREAM });
 
-const TYPES = { '.mp4': 'video/mp4', '.m4a': 'audio/mp4', '.webm': 'video/webm', '.wav': 'audio/wav', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.json': 'application/json', '.woff2': 'font/woff2', '.ico': 'image/x-icon', '.webp': 'image/webp' };
+// ---------- Limits ----------
+
+const burst = rateLimiter(10, 60_000); // /api/token, any caller
+const demoDaily = rateLimiter(DEMO_SESSIONS_PER_DAY, 24 * 3600_000); // anonymous Live sessions per IP
+const cspReports = rateLimiter(30, 60_000);
+
+/** @param {http.ServerResponse} res @param {number} code @param {unknown} body */
 const json = (res, code, body) => { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(body)); };
 
-const server = http.createServer(async (req, res) => {
-  const url = new URL(req.url, 'http://x');
-  if (url.pathname === '/health') return res.end('ok');
-  if (url.pathname === '/api/token') {
-    const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'local').split(',')[0];
-    if (limited(ip)) return json(res, 429, { error: 'Too many sessions, wait a minute' });
-    const proto = req.headers['x-forwarded-proto'] === 'http' ? 'ws' : 'wss';
-    return json(res, 200, { url: `${proto}://${req.headers.host}/live?t=${ticket()}`, model: LIVE_MODEL, backend: 'Vertex AI' });
-  }
-  if (url.pathname === '/api/usage' || url.pathname === '/usage') {
-    return json(res, 200, { budget: BUDGET, spent: Math.round(meter.usd * 10000) / 10000, left: Math.round((BUDGET - meter.usd) * 100) / 100, tokens: meter.tokens, turns: meter.turns, since: meter.since, updated: meter.updated });
-  }
-  // The owner dashboard is now the one page at /; old links (and invite links) keep working.
-  if (url.pathname === '/owner' || url.pathname === '/owner.html') { res.writeHead(301, { location: '/' + url.search + (url.hash || '') }); return res.end(); }
-  const api = API[url.pathname];
-  if (api) { try { return await (await api()).default(req, res); } catch (e) { console.error(url.pathname, e); return json(res, 500, { error: 'server error' }); } }
-  // Pages with clean URLs, then static files; unknown paths fall back to index.html.
-  const page = PAGES[url.pathname.replace(/\/$/, '')];
-  if (page) url.pathname = page;
-  let file = path.join(DIST, path.normalize(decodeURIComponent(url.pathname)).replace(/^(\.\.[/\\])+/, ''));
-  if (!file.startsWith(DIST)) return json(res, 400, { error: 'bad path' });
-  let body;
-  try { body = await readFile(file.endsWith(path.sep) || url.pathname === '/' ? path.join(DIST, 'index.html') : file); }
-  catch { file = path.join(DIST, 'index.html'); body = await readFile(file).catch(() => null); }
-  if (!body) return json(res, 404, { error: 'not found' });
-  const ext = path.extname(file) || '.html';
-  const range = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range || ''));
-  if (range && body.length) {   // video seeking (Safari needs byte ranges for mp4)
-    const start = range[1] ? Number(range[1]) : Math.max(0, body.length - Number(range[2]));
-    const end = range[1] && range[2] ? Math.min(Number(range[2]), body.length - 1) : body.length - 1;
-    res.writeHead(206, { 'content-type': TYPES[ext] || 'application/octet-stream', 'content-range': `bytes ${start}-${end}/${body.length}`, 'accept-ranges': 'bytes', 'content-length': end - start + 1 });
-    return res.end(req.method === 'HEAD' ? undefined : body.subarray(start, end + 1));
-  }
-  // Hashed bundles are immutable; pictures change rarely; pages are always checked.
-  const cache = url.pathname.startsWith('/assets/') ? 'public, max-age=31536000, immutable'
-    : /\.(jpe?g|png|webp|m4a|mp4|svg)$/.test(file) ? 'public, max-age=86400, stale-while-revalidate=604800' : 'no-cache';
-  const headers = { 'accept-ranges': 'bytes', 'content-type': TYPES[ext] || 'application/octet-stream', 'cache-control': cache, vary: 'accept-encoding' };
-  const enc = COMPRESSIBLE.test(ext) && body.length > 1024 ? (/\bbr\b/.test(String(req.headers['accept-encoding'])) ? 'br' : /\bgzip\b/.test(String(req.headers['accept-encoding'])) ? 'gzip' : '') : '';
-  if (enc) { headers['content-encoding'] = enc; body = packed(file, body, enc); }
-  res.writeHead(200, headers);
-  res.end(req.method === 'HEAD' ? undefined : body);
-});
-
-// Text files are compressed; hashed bundles once per process (the 3D bundle goes from ~600 KB to ~140 KB).
-const COMPRESSIBLE = /^\.(js|css|html|svg|json|txt|xml)$/;
-const packedCache = new Map();
-function packed(file, body, enc) {
-  const pack = () => enc === 'br' ? brotliCompressSync(body, { params: { [Z.BROTLI_PARAM_QUALITY]: 9 } }) : gzipSync(body, { level: 9 });
-  // Only hashed bundles are cached: their content never changes under the same name.
-  if (!file.includes(`${path.sep}assets${path.sep}`)) return pack();
-  const key = enc + file;
-  if (!packedCache.has(key)) packedCache.set(key, pack());
-  return packedCache.get(key);
+/** Read a small request body; null if it is larger than max. @param {http.IncomingMessage} req @param {number} max */
+async function smallBody(req, max) {
+  const chunks = []; let n = 0;
+  for await (const c of req) { n += c.length; if (n > max) return null; chunks.push(c); }
+  return Buffer.concat(chunks).toString('utf8');
 }
-const safeCode = (c) => (c === 1000 || (c >= 3000 && c <= 4999) ? c : 1000);
-const wss = new WebSocketServer({ noServer: true });
-server.on('upgrade', (req, socket, head) => {
-  const url = new URL(req.url, 'http://x');
-  if (url.pathname !== '/live' || !validTicket(url.searchParams.get('t'))) { socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n'); return socket.destroy(); }
-  wss.handleUpgrade(req, socket, head, async (client) => {
-    const host = REGION === 'global' ? 'aiplatform.googleapis.com' : `${REGION}-aiplatform.googleapis.com`;
-    const model = `projects/${PROJECT}/locations/${REGION}/publishers/google/models/${LIVE_MODEL}`;
-    const queue = [];
-    let up;
-    client.on('message', (data, isBinary) => {
-      let d = isBinary ? data : data.toString();
-      if (typeof d === 'string' && d.startsWith('{"setup"')) { const m = JSON.parse(d); m.setup.model = model; d = JSON.stringify(m); } // the server picks the model
-      if (up?.readyState === WebSocket.OPEN) up.send(d); else queue.push(d);
-    });
-    client.on('close', (c, r) => { try { up?.close(safeCode(c), r?.toString()); } catch {} });
-    try {
-      up = new WebSocket(`wss://${host}/ws/google.cloud.aiplatform.v1beta1.LlmBidiService/BidiGenerateContent`, { headers: { Authorization: `Bearer ${await accessToken()}` } });
-    } catch (e) { return client.close(1011, 'upstream auth failed'); }
-    up.on('open', () => { for (const d of queue.splice(0)) up.send(d); });
-    up.on('message', (data, isBinary) => {
-      try { client.send(data, { binary: isBinary }); } catch {}
-      const raw = data.toString();
-      if (raw.includes('"usageMetadata"')) { try { addUsage(JSON.parse(raw).usageMetadata); } catch {} }
-    });
-    up.on('close', (c, r) => { try { client.close(safeCode(c), (r?.toString() || '').slice(0, 120)); } catch {} });
-    up.on('error', (e) => { console.error('upstream', e.message); try { client.close(1011, 'upstream error'); } catch {} });
-  });
-});
 
-server.listen(PORT, () => console.log(`StockBolo on :${PORT}, Vertex ${REGION}, model ${LIVE_MODEL}`));
+let shuttingDown = false;
+
+// ---------- Routes ----------
+
+/** @param {http.IncomingMessage} req @param {http.ServerResponse} res */
+async function route(req, res) {
+  setSecurityHeaders(res);
+  const url = new URL(req.url || '/', 'http://x');
+  const p = url.pathname;
+
+  if (p === '/health') {
+    // Cloud Run's startup probe: a revision missing config never takes traffic.
+    const ready = { config: missing.length === 0 || !PROD, api: Object.keys(API).length === Object.keys(API_FILES).length, static: files.count() > 0 };
+    const ok = Object.values(ready).every(Boolean) && !shuttingDown;
+    return json(res, ok ? 200 : 503, { ok, ...ready, liveSessions: live.activeSessions() });
+  }
+
+  if (p === '/api/token') {
+    if (req.method !== 'POST' && req.method !== 'GET') return json(res, 405, { error: 'method not allowed' });
+    const ip = clientIp(req);
+    if (!allowedOrigin(req.headers.origin)) { log('WARNING', 'token refused: origin', { origin: req.headers.origin, ip }, req); return json(res, 403, { error: 'Origin not allowed' }); }
+    if (burst.hit(ip)) return json(res, 429, { error: 'Too many sessions, wait a minute' });
+    if (shuttingDown || live.activeSessions() >= MAX_LIVE_SESSIONS) return json(res, 503, { error: 'Voice is busy, try again in a minute' });
+    const spent = (await usageTotals()).usd;
+    if (spent >= BUDGET) { log('WARNING', 'token refused: budget', { spent, budget: BUDGET }, req); return json(res, 503, { error: 'Voice credit for this month is used up' }); }
+    const who = await whoIs(req);
+    if (!who && demoDaily.hit(ip)) return json(res, 429, { error: `The free demo allows ${DEMO_SESSIONS_PER_DAY} voice sessions a day. Sign in for more.` });
+    const proto = req.headers['x-forwarded-proto'] === 'http' || (!req.headers['x-forwarded-proto'] && !PROD) ? 'ws' : 'wss';
+    return json(res, 200, { url: `${proto}://${req.headers.host}/live?t=${mintTicket(who ? 'full' : 'demo')}`, model: LIVE_MODEL, backend: 'Vertex AI', session: who ? 'full' : 'demo' });
+  }
+
+  if (p === '/api/usage') {
+    const who = await whoIs(req);
+    if (!who || !isAdmin(who.email)) return json(res, who ? 403 : 401, { error: 'admin only' });
+    const t = await usageTotals();
+    return json(res, 200, { budget: BUDGET, spent: Math.round(t.usd * 10000) / 10000, left: Math.round((BUDGET - t.usd) * 100) / 100, tokens: t.tokens, turns: t.turns, month: t.month, since: t.since, updated: t.updated, store: t.store });
+  }
+
+  if (p === '/api/csp-report') {
+    if (req.method !== 'POST') return json(res, 405, { error: 'method not allowed' });
+    const body = await smallBody(req, 16 * 1024);
+    if (body && !cspReports.hit(clientIp(req))) {
+      /** @type {unknown} */ let report = body;
+      try { report = JSON.parse(body); } catch { /* keep the raw text */ }
+      log('WARNING', 'csp report', { report }, req);
+    }
+    res.writeHead(204); return res.end();
+  }
+
+  // The owner dashboard is the one page at /; old links (and invite links) keep working.
+  if (p === '/owner' || p === '/owner.html') { res.writeHead(301, { location: `/${url.search}` }); return res.end(); }
+
+  const api = API[p];
+  if (api) return await api(req, res);
+  if (p.startsWith('/api/')) {
+    if (API_FILES[p]) return json(res, 503, { error: 'api not built' });
+    return json(res, 404, { error: 'not found' });
+  }
+  return await files.serve(req, res, p);
+}
+
+const server = http.createServer(async (req, res) => {
+  try {
+    await route(req, res);
+  } catch (e) {
+    const bad = e instanceof URIError;
+    if (!bad) logError(e, 'request', { path: req.url }, req);
+    if (res.headersSent) { res.destroy(); return; }
+    json(res, bad ? 400 : 500, { error: bad ? 'bad request' : 'server error' });
+  }
+});
+server.on('upgrade', (req, socket, head) => {
+  try { live.handleUpgrade(req, socket, head); } catch (e) { logError(e, 'upgrade', {}, req); socket.destroy(); }
+});
+server.on('clientError', (_e, socket) => { if (socket.writable) socket.end('HTTP/1.1 400 Bad Request\r\nconnection: close\r\n\r\n'); else socket.destroy(); });
+
+// ---------- Shutdown: Cloud Run sends SIGTERM and kills the instance 10 s later ----------
+
+/** @param {string} signal */
+async function shutdown(signal) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  const t0 = Date.now();
+  const hard = setTimeout(() => process.exit(0), SHUTDOWN_MS);
+  log('INFO', `${signal}: draining`, { liveSessions: live.activeSessions() });
+  server.close(); // no new connections
+  server.closeIdleConnections();
+  await live.shutdown(SHUTDOWN_MS - 3000); // 1012 to every browser: reconnect elsewhere
+  await flushUsage().catch((e) => logError(e, 'shutdown.usage'));
+  log('INFO', 'shutdown done', { ms: Date.now() - t0 });
+  await flushLogs();
+  clearTimeout(hard);
+  process.exit(0);
+}
+process.on('SIGTERM', () => { void shutdown('SIGTERM'); });
+process.on('SIGINT', () => { void shutdown('SIGINT'); });
+
+server.on('error', (e) => {
+  // Listening failed (port in use, no permission): nothing works, so fail fast and let Cloud Run restart us.
+  logError(e, 'listen');
+  flushLogs().then(() => process.exit(1));
+});
+server.listen(PORT, () => {
+  log('INFO', `StockBolo on :${PORT}`, { region: REGION, model: LIVE_MODEL, files: files.count(), staticBytes: files.bytes(), prod: PROD });
+  files.warm().catch((e) => logError(e, 'static.warm'));
+});
