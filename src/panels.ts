@@ -152,7 +152,7 @@ export const ICON: Record<string, string> = {
   cafe: svg('<path d="M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M16 10h1.5a2.5 2.5 0 0 1 0 5H16M8 3v3M12 3v3"/>'),
 };
 const TOOLS: [string, string, string, string, 'read' | 'write' | 'gate', string][] = [
-  ['get_stock', ICON.box, 'Check stock', 'Looks up any item by its Hindi, Marathi or English name', 'read', ''],
+  ['get_stock', ICON.box, 'Check stock', 'Looks up any item by its name, in any language', 'read', ''],
   ['update_stock', ICON.pen, 'Update stock', 'Saves the count you just said', 'write', 'Reads it back to you first'],
   ['get_low_stock', ICON.alert, 'Find what’s running low', 'Anything at or below its reorder level', 'read', ''],
   ['compare_suppliers', ICON.scale, 'Pick a supplier', 'Ranks suppliers on punctuality, price, delivery time and stock', 'read', ''],

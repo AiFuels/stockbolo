@@ -6,7 +6,7 @@
 
 ### Just say it. We'll stock it.
 
-**Voice-first kitchen inventory, low-stock alerts, and WhatsApp supplier ordering** for café and restaurant kitchens — in **Hindi, Marathi, and Hinglish**, powered by **Gemini Live**.
+**Voice-first kitchen inventory, low-stock alerts, and WhatsApp supplier ordering** for café and restaurant kitchens — **in any language your team speaks**, powered by **Gemini Live**.
 
 [![Live demo](https://img.shields.io/badge/Live_demo-stockbolo.com-FFB23F?style=for-the-badge)](https://stockbolo.com)
 ![Cloud Run](https://img.shields.io/badge/Cloud_Run-4285F4?style=for-the-badge&logo=googlecloud&logoColor=white)
@@ -25,7 +25,7 @@
 
 ## Who it's for
 
-- **Café, restaurant, bakery, and cloud-kitchen teams:** Speak closing stock counts hands-free in Hindi, Marathi, or Hinglish instead of typing into spreadsheets after a long shift.
+- **Café, restaurant, bakery, and cloud-kitchen teams:** Speak closing stock counts hands-free, in whatever language you work in, instead of typing into spreadsheets after a long shift.
 - **Kitchen owners and managers:** Catch low-stock items early, compare suppliers on both price and on-time delivery history, and keep a strict approval gate before any WhatsApp order is sent.
 - **Voice AI and Gemini Live developers:** A working reference for Vertex AI native audio streaming, always-on listening with interruptions in noisy rooms, a ticket-gated Live proxy on Cloud Run, and idempotent function calling with human-in-the-loop approval.
 
@@ -48,8 +48,8 @@ How [stockbolo.com](https://stockbolo.com) fits real day-to-day kitchen workflow
 1. **Closing stock count with wet hands and kitchen clatter**
    At 10:45 PM after service, a café cook has wet or busy hands and background pan noise. Instead of unlocking a phone to type counts, they hold push-to-talk (so clatter never triggers false inputs) and say: *"Paneer do kilo bacha, doodh khatam, tamatar paanch kilo."* StockBolo reads the counts back first. If they catch a mistake mid-sentence, they press and interrupt — *"Nahi, paneer teen kilo"* → *"Haan"* — and only confirmed numbers are saved.
 
-2. **Vernacular Marathi, Hindi, and Hinglish counts with everyday fractions**
-   Kitchen staff naturally speak local ingredient names and Indian fractions (*kanda*, *batata*, *dedh kilo*, *aadha litre*, *khatam*) rather than English catalog terms. A cook can say *"Kanda paanch kilo bacha, batata khatam, doodh aadha litre"* or approve in Marathi (*"Ho, pathva"*). Because Gemini Live processes native audio directly, there is no brittle translation step.
+2. **Any language, local words and everyday fractions**
+   Kitchen staff naturally speak local ingredient names and Indian fractions (*kanda*, *batata*, *dedh kilo*, *aadha litre*, *khatam*) rather than English catalog terms. A cook can say *"Kanda paanch kilo bacha, batata khatam, doodh aadha litre"* or approve in Marathi (*"Ho, pathva"*). Because Gemini Live processes native audio directly, there is no brittle translation step, and the same works in any language Gemini speaks. StockBolo answers each person in the language they use, so a cook and an owner who speak different languages are each answered in their own.
 
 3. **Picking reliable suppliers over "cheapest on paper"**
    When milk, paneer, or vegetables drop below reorder level before the morning rush, the cheapest vendor is not always the safest choice. Asking *"Kya kya kam hai?"* triggers `compare_suppliers`, ranking vendors by **40% on-time record, 30% price, 15% delivery time, and 15% availability**. For example, it can recommend Sharma (₹340/kg, 9/10 on-time deliveries) over Gupta (₹320/kg, 2 late deliveries this month), and split vegetable items to a produce vendor like Patil.
@@ -62,10 +62,11 @@ How [stockbolo.com](https://stockbolo.com) fits real day-to-day kitchen workflow
 
 ## More voice phrases to try
 
-| Scenario | Example spoken input (Hindi / Marathi / Hinglish) | What StockBolo does |
+| Scenario | Example spoken input | What StockBolo does |
 |---|---|---|
 | **Count with fractions** | *"Aata dedh kilo bacha, ghee aadha kilo, cheeni khatam"* | Reads back `1.5 kg`, `0.5 kg`, `0`, then asks *"Sahi hai?"* |
-| **Marathi stock update** | *"Kanda paanch kilo baki aahe, batata khatam"* | Maps *kanda* → onion and *batata* → potato, reads back before saving |
+| **Local item names** | *"Kanda paanch kilo baki aahe, batata khatam"* | Maps *kanda* → onion and *batata* → potato, reads back before saving |
+| **Owner in another language** | *"Yes, send the Sharma order"* | Records the approval in those words and answers in English, while the cook keeps hearing their own language |
 | **Mid-reply correction** | *"Nahi nahi, paneer teen kilo, baaki sahi"* | Stops audio immediately, updates paneer to `3 kg`, saves confirmed items |
 | **Single-item check** | *"Doodh kitna bacha hai?"* | Calls `get_stock` and replies with the current litre count |
 | **Low-stock & supplier check** | *"Kya kya kam hai? Jaldi kaun bhejega?"* | Calls `get_low_stock` and `compare_suppliers` (including delivery time & score) |
@@ -126,7 +127,7 @@ Orders go to whoever turns up on time, not just whoever is cheapest today.
 <summary><b>Why voice, and why Gemini Live</b></summary>
 
 - Cooks have wet, busy hands at a hot range; speaking a count beats typing it.
-- They think in Hindi or Marathi. A native-audio model understands *"dedh kilo"*, *"khatam"*, *"kanda"* directly, with no translation step.
+- They think in their own language. A multilingual native-audio model understands *"dedh kilo"*, *"khatam"*, *"kanda"* directly, with no translation step.
 - Gemini Live does audio in, audio out, transcripts and function calling in one session, so a correction mid-sentence just works.
 - Low latency: the header badge shows time from releasing the button to the first audio of the reply.
 

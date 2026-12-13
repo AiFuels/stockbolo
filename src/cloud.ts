@@ -23,7 +23,7 @@ function toState(D: { items: Doc[]; suppliers: Doc[]; orders: Doc[] }): State {
   const used = new Set<string>();
   const items: Item[] = D.items.map((d) => {
     const n = norm(d.name);
-    // Match "Paneer", "Doodh (milk)" etc. to the known kitchen items, so pictures and Hindi names work.
+    // Match "Paneer", "Doodh (milk)" etc. to the known kitchen items, so pictures and local-language names work.
     const canon = base.items.find((b) => !used.has(b.id) && (norm(b.name) === n || b.aliases.some((a) => norm(a) && (` ${n} `).includes(` ${norm(a)} `))));
     if (canon) used.add(canon.id);
     const reorder = Number(d.reorder) || 0;
