@@ -41,13 +41,10 @@ function signInScreen() {
 // Placeholder in the dashboard's own shape while Google signs the owner in and the data loads.
 function skeleton() {
   const bar = (w: string, h = 12) => `<i class="sk" style="width:${w};height:${h}px"></i>`;
-  const row = () => `<tr><td>${bar('60%')}</td><td>${bar('40%')}</td><td>${bar('40%')}</td><td>${bar('70%')}</td><td>${bar('50%')}</td><td></td></tr>`;
-  main.innerHTML = `<div class="dash" aria-busy="true" aria-label="Loading your dashboard">
-    <div class="kpis">${[0, 1, 2, 3].map(() => `<div>${bar('48px', 26)}${bar('100px')}</div>`).join('')}</div>
-    <section class="blk"><div class="blk-h">${bar('110px', 18)}</div>
-      <table class="inv"><thead><tr><th>Item</th><th>In stock</th><th>Reorder at</th><th>Supplier</th><th>Status</th><th></th></tr></thead><tbody>${[0, 1, 2, 3, 4].map(row).join('')}</tbody></table></section>
-    <section class="blk"><div class="blk-h">${bar('100px', 18)}</div><div class="sups">${[0, 1, 2].map(() => `<div class="sup">${bar('70%', 14)}${bar('100%', 6)}${bar('80%')}</div>`).join('')}</div></section>
-  </div>`;
+  const card = () => `<div class="ic"><div class="ic-top">${bar('44px', 44)}<div class="ic-nm">${bar('70%', 14)}${bar('50%')}</div></div>${bar('40%', 24)}${bar('100%', 6)}</div>`;
+  main.innerHTML = `<div class="shell" aria-busy="true" aria-label="Loading your dashboard"><nav class="side">${[0, 1, 2, 3].map(() => `<a>${bar('80%', 16)}</a>`).join('')}</nav>
+    <div class="dash"><div class="kpis">${[0, 1, 2, 3].map(() => `<div>${bar('48px', 26)}${bar('100px')}</div>`).join('')}</div>
+    <section class="blk">${bar('120px', 18)}<div class="grid">${[0, 1, 2].map(card).join('')}</div></section></div></div>`;
 }
 
 async function boot() {
@@ -89,63 +86,90 @@ const isLow = (i: any) => Number(i.stock) <= Number(i.reorder);
 
 const PEN = '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m14 6 4 4"/></svg>';
 const BIN = '<svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
-function itemRow(i: any) {
-  if (editing === i.id) return editRow(i);
+const NAV_IC: Record<string, string> = {
+  overview: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>',
+  inventory: '<svg viewBox="0 0 24 24"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>',
+  orders: '<svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>',
+  suppliers: '<svg viewBox="0 0 24 24"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg>',
+};
+// Same pictures the kitchen screen uses, matched on the item's name.
+const ICONS: [RegExp, string][] = [[/paneer/i, 'paneer'], [/doodh|milk/i, 'doodh'], [/dahi|curd/i, 'dahi'], [/butter|makhan/i, 'butter'], [/ghee/i, 'ghee'], [/cream|malai/i, 'cream'],
+  [/atta|flour/i, 'atta'], [/maida/i, 'maida'], [/chawal|rice/i, 'chawal'], [/tamatar|tomato/i, 'tamatar'], [/pyaaz|onion/i, 'pyaaz'], [/aloo|potato/i, 'aloo'],
+  [/adrak|ginger/i, 'adrak'], [/mirch|chil/i, 'mirchi'], [/oil|tel/i, 'tel'], [/cheeni|sugar/i, 'cheeni']];
+const itemIcon = (name: string) => { const m = ICONS.find(([r]) => r.test(name)); return m ? `<img src="/items/${m[1]}.png" alt="">` : `<span class="ini">${esc((name || '?')[0])}</span>`; };
+const initials = (n: string) => esc((n || '?').split(/\s+/).filter((w) => /^[A-Za-z]/.test(w)).slice(0, 2).map((w) => w[0]).join('').toUpperCase());
+const rs = (n: number) => '₹' + (n || 0).toLocaleString('en-IN');
+const lines = (o: any) => (o.lines || []).map((l: any) => `${esc(l.name)} ${esc(l.qty)} ${esc(l.unit)}`).join(', ');
+let tab = (location.hash.slice(1) || 'overview');
+if (!NAV_IC[tab]) tab = 'overview';
+
+function itemCard(i: any) {
+  if (editing === i.id) return editCard(i);
   const low = isLow(i);
-  return `<tr><td class="iname">${esc(i.name)}</td><td class="num ${low ? 'neg' : ''}">${esc(i.stock)} <small>${esc(i.unit)}</small></td><td class="num dimn">${esc(i.reorder)} <small>${esc(i.unit)}</small></td>
-    <td class="dimn">${esc(supName(i.supplier))}</td><td>${low ? '<span class="st low">Reorder</span>' : '<span class="st ok">OK</span>'}</td>
-    <td><div class="row-actions"><button class="ib" title="Edit" aria-label="Edit ${esc(i.name)}" data-edit="${i.id}">${PEN}</button><button class="ib" title="Delete" aria-label="Delete ${esc(i.name)}" data-del="${i.id}">${BIN}</button></div></td></tr>`;
+  const pct = Math.max(4, Math.min(100, Math.round((Number(i.stock) / Math.max(1, Number(i.reorder) * 2)) * 100)));
+  return `<div class="ic ${low ? 'low' : ''}">
+    <div class="ic-top"><div class="ic-pic">${itemIcon(i.name)}</div><div class="ic-nm"><b>${esc(i.name)}</b><small>${esc(supName(i.supplier))}</small></div></div>
+    <div class="ic-q"><b>${esc(i.stock)}</b><span>${esc(i.unit)}</span>${low ? '<em>Reorder</em>' : ''}</div>
+    <div class="ic-bar"><i style="width:${pct}%"></i></div>
+    <div class="ic-foot ic-row"><span>Reorder at ${esc(i.reorder)} ${esc(i.unit)}</span><div class="ic-act"><button class="ib" title="Edit" aria-label="Edit ${esc(i.name)}" data-edit="${i.id}">${PEN}</button><button class="ib" title="Delete" aria-label="Delete ${esc(i.name)}" data-del="${i.id}">${BIN}</button></div></div>
+  </div>`;
 }
-function editRow(i: any = {}) {
+function editCard(i: any = {}) {
   const opts = D.suppliers.map((s) => `<option value="${esc(s.id)}" ${s.id === i.supplier ? 'selected' : ''}>${esc(s.name)}</option>`).join('');
-  return `<tr class="edit" data-id="${esc(i.id || '')}"><td><input name="name" value="${esc(i.name || '')}" placeholder="Item"></td>
-    <td><input name="stock" type="number" step="any" value="${esc(i.stock ?? '')}" placeholder="Stock"></td>
-    <td><input name="reorder" type="number" step="any" value="${esc(i.reorder ?? '')}" placeholder="Reorder at"></td>
-    <td><select name="supplier"><option value="">—</option>${opts}</select></td>
-    <td><input name="unit" value="${esc(i.unit || 'kg')}" placeholder="Unit" style="width:70px"></td>
-    <td><div class="row-actions"><button class="btn small saffron" data-save>Save</button><button class="btn small line" data-cancel>Cancel</button></div></td></tr>`;
+  return `<div class="ic edit" data-id="${esc(i.id || '')}">
+    <label>Item<input name="name" value="${esc(i.name || '')}" placeholder="e.g. Paneer"></label>
+    <div class="ed2"><label>In stock<input name="stock" type="number" step="any" value="${esc(i.stock ?? '')}"></label><label>Unit<input name="unit" value="${esc(i.unit || 'kg')}"></label></div>
+    <label>Reorder at<input name="reorder" type="number" step="any" value="${esc(i.reorder ?? '')}"></label>
+    <label>Supplier<select name="supplier"><option value="">None</option>${opts}</select></label>
+    <div class="row-actions"><button class="btn small line" data-cancel>Cancel</button><button class="btn small saffron" data-save>Save</button></div>
+  </div>`;
+}
+function supCard(s: any) {
+  const p = Math.round((s.onTime || 0) * 100);
+  return `<div class="sc2"><div class="sc2-top"><div class="av">${initials(s.name)}</div><div class="ic-nm"><b>${esc(s.name)}</b><small>${esc(s.area || '')}</small></div><div class="pct ${p >= 90 ? 'ok' : p >= 80 ? 'mid' : 'neg'}">${p}%</div></div>
+    <div class="ic-bar ok"><i style="width:${p}%"></i></div>
+    <div class="ic-foot">On time across ${esc(s.deliveries || 0)} deliveries</div><div class="ic-foot">${esc(s.priceNote || '')}</div></div>`;
+}
+function orderRow(o: any) {
+  const st = o.status === 'pending' ? `<div class="row-actions"><button class="btn small" data-approve="${o.id}">Approve</button><button class="btn small line" data-reject="${o.id}">Reject</button></div>`
+    : `<span class="st ${o.status === 'approved' ? 'ok' : 'low'}">${o.status === 'approved' ? 'Approved' : esc(o.status[0].toUpperCase() + o.status.slice(1))}</span>`;
+  return `<div class="or"><div class="av">${initials(supName(o.supplier))}</div><div class="ic-nm"><b>${esc(supName(o.supplier))}</b><small>${lines(o)} · ${when(o.createdAt)}</small></div><div class="or-amt">${rs(o.total)}</div>${st}</div>`;
 }
 
 function render() {
   const low = D.items.filter(isLow);
   const pending = D.orders.filter((o) => o.status === 'pending');
-  const past = D.orders.filter((o) => o.status !== 'pending');
   const spend = D.orders.filter((o) => o.status === 'approved').reduce((a, o) => a + (o.total || 0), 0);
-  const lines = (o: any) => (o.lines || []).map((l: any) => `${esc(l.name)} ${esc(l.qty)} ${esc(l.unit)}`).join(', ');
-  const rs = (n: number) => '₹' + (n || 0).toLocaleString('en-IN');
-  main.innerHTML = `<div class="dash">
-  ${pending.length ? `<section class="waiting">
-    <h2>${pending.length === 1 ? 'One order is waiting for you' : `${pending.length} orders are waiting for you`}</h2>
-    ${pending.map((o) => `<div class="wo"><div class="wo-main"><b>${esc(supName(o.supplier))}</b><span>${lines(o)}</span></div>
-      <div class="wo-amt">${rs(o.total)}</div>
-      <div class="row-actions"><button class="btn" data-approve="${o.id}">Approve</button><button class="btn line" data-reject="${o.id}">Reject</button></div></div>`).join('')}
-  </section>` : ''}
-  <div class="kpis">
-    <div><b>${D.items.length}</b><span>Items tracked</span></div>
-    <div><b class="${low.length ? 'neg' : ''}">${low.length}</b><span>Need reordering</span></div>
-    <div><b>${pending.length}</b><span>Awaiting approval</span></div>
-    <div><b>${rs(spend)}</b><span>Approved spend</span></div>
-  </div>
-  <section class="blk"><div class="blk-h"><h2>Inventory</h2><button class="btn saffron small" id="add">Add item</button></div>
-    <div class="scroll"><table class="inv"><thead><tr><th>Item</th><th>In stock</th><th>Reorder at</th><th>Supplier</th><th>Status</th><th></th></tr></thead>
-    <tbody>${editing === 'new' ? editRow() : ''}${D.items.map(itemRow).join('') || '<tr><td colspan="6" class="empty-row">No items yet.</td></tr>'}</tbody></table></div></section>
-  <section class="blk"><div class="blk-h"><h2>Suppliers</h2><span class="hint">Ranked by punctuality, then price</span></div><div class="sups">
-    ${[...D.suppliers].sort((a, b) => (b.onTime || 0) - (a.onTime || 0)).map((s) => { const p = Math.round((s.onTime || 0) * 100); return `<div class="sup">
-      <div class="sup-h"><b>${esc(s.name)}</b><span class="pct ${p >= 90 ? 'ok' : p >= 80 ? 'mid' : 'neg'}">${p}%</span></div>
-      <div class="bar"><i style="width:${p}%"></i></div>
-      <div class="muted">on time · ${esc(s.deliveries || 0)} deliveries · ${esc(s.area || '')}</div><div class="muted">${esc(s.priceNote || '')}</div></div>`; }).join('') || '<p class="muted">No suppliers yet.</p>'}
-  </div></section>
-  <section class="blk"><div class="blk-h"><h2>Order history</h2><span class="hint">Nothing is sent without your approval</span></div>
-    <div class="scroll"><table class="hist"><tbody>
-    ${past.map((o) => `<tr><td class="iname">${esc(supName(o.supplier))}</td><td class="dimn">${lines(o)}</td><td class="num">${rs(o.total)}</td><td><span class="st ${o.status === 'approved' ? 'ok' : 'low'}">${o.status === 'approved' ? 'Approved' : esc(o.status[0].toUpperCase() + o.status.slice(1))}</span></td><td class="dimn when">${when(o.createdAt)}</td></tr>`).join('') || '<tr><td class="empty-row">No past orders yet.</td></tr>'}
-    </tbody></table></div></section>
-  </div>`;
+  const nav = (k: string, label: string, n?: number) => `<a href="#${k}" class="${tab === k ? 'on' : ''}" data-tab="${k}">${NAV_IC[k]}<span>${label}</span>${n ? `<em>${n}</em>` : ''}</a>`;
+  const items = [...D.items].sort((a, b) => Number(isLow(b)) - Number(isLow(a)) || String(a.name).localeCompare(b.name));
+  const sups = [...D.suppliers].sort((a, b) => (b.onTime || 0) - (a.onTime || 0));
+  let body = '';
+  if (tab === 'overview') body = `
+    ${pending.length ? `<section class="waiting"><h2>${pending.length === 1 ? 'One order is waiting for you' : `${pending.length} orders are waiting for you`}</h2>${pending.map(orderRow).join('')}</section>` : ''}
+    <div class="kpis">
+      <div><b>${D.items.length}</b><span>Items tracked</span></div>
+      <div><b class="${low.length ? 'neg' : ''}">${low.length}</b><span>Need reordering</span></div>
+      <div><b>${pending.length}</b><span>Awaiting approval</span></div>
+      <div><b>${rs(spend)}</b><span>Approved spend</span></div>
+    </div>
+    <section class="blk"><div class="blk-h"><h2>Running low</h2><a class="more" href="#inventory" data-tab="inventory">All inventory</a></div>
+      <div class="grid">${low.map(itemCard).join('') || '<p class="muted">Everything is above its reorder level.</p>'}</div></section>
+    <section class="blk"><div class="blk-h"><h2>Best suppliers</h2><a class="more" href="#suppliers" data-tab="suppliers">All suppliers</a></div>
+      <div class="grid">${sups.slice(0, 3).map(supCard).join('')}</div></section>`;
+  if (tab === 'inventory') body = `<section class="blk"><div class="blk-h"><h2>Inventory</h2><button class="btn saffron small" id="add">Add item</button></div>
+      <div class="grid">${editing === 'new' ? editCard() : ''}${items.map(itemCard).join('') || '<p class="muted">No items yet.</p>'}</div></section>`;
+  if (tab === 'orders') body = `<section class="blk"><div class="blk-h"><h2>Orders</h2><span class="hint">Nothing is sent without your approval</span></div>
+      <div class="list">${D.orders.map(orderRow).join('') || '<p class="muted">No orders yet.</p>'}</div></section>`;
+  if (tab === 'suppliers') body = `<section class="blk"><div class="blk-h"><h2>Suppliers</h2><span class="hint">Ranked by punctuality, then price</span></div>
+      <div class="grid">${sups.map(supCard).join('') || '<p class="muted">No suppliers yet.</p>'}</div></section>`;
+  main.innerHTML = `<div class="shell"><nav class="side">${nav('overview', 'Overview')}${nav('inventory', 'Inventory', low.length)}${nav('orders', 'Orders', pending.length)}${nav('suppliers', 'Suppliers')}</nav><div class="dash">${body}</div></div>`;
   wire();
 }
 
 function wire() {
   const $ = (s: string) => main.querySelectorAll<HTMLElement>(s);
-  document.getElementById('add')!.onclick = () => { editing = 'new'; render(); };
+  const add = document.getElementById('add'); if (add) add.onclick = () => { editing = 'new'; render(); };
+  $('[data-tab]').forEach((a) => a.onclick = (e) => { e.preventDefault(); tab = a.dataset.tab!; editing = null; history.replaceState(null, '', '#' + tab); render(); window.scrollTo(0, 0); });
   $('[data-edit]').forEach((b) => b.onclick = () => { editing = b.dataset.edit!; render(); });
   $('[data-cancel]').forEach((b) => b.onclick = () => { editing = null; render(); });
   $('[data-del]').forEach((b) => b.onclick = async () => {
@@ -153,7 +177,7 @@ function wire() {
     await api('/api/account?op=delItem', { method: 'POST', body: JSON.stringify({ id: b.dataset.del }) }); load();
   });
   $('[data-save]').forEach((b) => b.onclick = async () => {
-    const tr = b.closest('tr')!;
+    const tr = b.closest<HTMLElement>('[data-id]')!;
     const v = (n: string) => (tr.querySelector(`[name=${n}]`) as HTMLInputElement).value;
     try {
       await api('/api/account?op=item', { method: 'POST', body: JSON.stringify({ id: tr.dataset.id || undefined, name: v('name'), unit: v('unit'), stock: v('stock'), reorder: v('reorder'), supplier: v('supplier') }) });
