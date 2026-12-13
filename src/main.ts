@@ -89,6 +89,13 @@ function applyMode() {
 }
 let starting: Promise<void> | null = null;
 function startSession() { return starting || (starting = openSession().finally(() => { starting = null; })); }
+// Mobile browsers only start audio from a real tap; resume both audio contexts on every tap.
+function unlockAudio() {
+  if (speaker?.ctx.state === 'suspended') speaker.ctx.resume().catch(() => {});
+  if (mic.ctx && mic.ctx.state === 'suspended') mic.ctx.resume().catch(() => {});
+}
+for (const ev of ['touchend', 'click', 'keydown']) document.addEventListener(ev, unlockAudio, { capture: true, passive: true });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) unlockAudio(); });
 async function openSession() {
   setPtt('connecting');
   try {
@@ -105,6 +112,7 @@ async function openSession() {
     };
     agent.mode = mode;
     await agent.connect();
+    setTimeout(() => { if (mic.ctx && mic.ctx.state !== 'running') toast('Tap anywhere to turn on the mic', 'bad'); }, 2500);
     sysNote('Gemini Live connected · listening');
     applyMode();
   } catch (e: any) {

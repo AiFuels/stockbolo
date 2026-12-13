@@ -33,15 +33,23 @@ export class Mic {
   live = false;
   onChunk: (b64pcm: string, peak: number) => void = () => {};
   async init() {
-    if (this.ctx) return;
-    this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
-    this.ctx = new AudioContext();
-    await this.ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' })));
+    if (this.ctx) { if (this.ctx.state !== 'running') await this.ctx.resume().catch(() => {}); return; }
+    // iPhone Safari only starts an AudioContext created inside the tap itself; one created after the
+    // permission prompt stays suspended forever, so the mic shows "Listening" but sends nothing.
+    // So: create and resume it first (still inside the tap), then ask for the mic.
+    playAndRecord();
+    const ctx = this.ctx = new AudioContext();
+    ctx.resume().catch(() => {});
+    try {
+      this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+    } catch (e) { ctx.close().catch(() => {}); this.ctx = undefined; throw e; }
+    await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' })));
     const src = this.ctx.createMediaStreamSource(this.stream);
     this.analyser = this.ctx.createAnalyser(); this.analyser.fftSize = 1024;
     this.node = new AudioWorkletNode(this.ctx, 'capture');
     this.node.port.onmessage = (e) => { if (this.live) this.onChunk(b64(e.data.pcm), e.data.peak); };
     src.connect(this.analyser); src.connect(this.node);
+    await ctx.resume().catch(() => {});
   }
   // Release the microphone completely (the browser's mic indicator turns off).
   stop() {
@@ -52,8 +60,11 @@ export class Mic {
   }
 }
 
+// iPhone: route Web Audio as a call (mic + speaker) so the ringer switch doesn't silence replies (Safari 17+).
+export function playAndRecord() { try { const s = (navigator as any).audioSession; if (s && s.type !== 'play-and-record') s.type = 'play-and-record'; } catch {} }
+
 export class Speaker {
-  ctx = new AudioContext({ sampleRate: 24000 });
+  ctx = (playAndRecord(), new AudioContext({ sampleRate: 24000 }));
   analyser = this.ctx.createAnalyser();
   gain = this.ctx.createGain();
   next = 0; sources = new Set<AudioBufferSourceNode>();
