@@ -3,7 +3,7 @@
 
 export type Item = { id: string; name: string; hi: string; unit: string; qty: number; reorder: number; par: number; aliases: string[] };
 export type Delivery = { po?: string; date: string; onTime: boolean };
-export type Supplier = { id: string; name: string; owner: string; phone: string; area: string; prices: Record<string, number>; history: Delivery[] };
+export type Supplier = { id: string; name: string; owner: string; phone: string; area: string; lat: number; lng: number; prices: Record<string, number>; history: Delivery[] };
 export type Line = { item: string; name: string; qty: number; unit: string; rate: number };
 export type OrderStatus = 'pending' | 'approved' | 'placed' | 'delivered' | 'rejected';
 export type Order = {
@@ -14,8 +14,16 @@ export type Order = {
 export type LogEntry = { id: number; at: number; tool: string; args: any; ok: boolean; summary: string; by: 'agent' | 'manager' | 'system' };
 export type State = { items: Item[]; suppliers: Supplier[]; orders: Order[]; log: LogEntry[]; seq: number; logSeq: number; version: number };
 
-const KEY = 'bhandar-state-v3';
+const KEY = 'bhandar-state-v4';
 const CAFE = 'Kesar Café, Koregaon Park';
+export const CAFE_POS = { lat: 18.5362, lng: 73.8940, name: 'Kesar Café' };
+// road distance ≈ 1.35 × straight line; city delivery ≈ 20 km/h + 20 min loading
+export const distanceKm = (s: { lat: number; lng: number }) => {
+  const R = 6371, r = Math.PI / 180, dLat = (s.lat - CAFE_POS.lat) * r, dLng = (s.lng - CAFE_POS.lng) * r;
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(CAFE_POS.lat * r) * Math.cos(s.lat * r) * Math.sin(dLng / 2) ** 2;
+  return Math.round(2 * R * Math.asin(Math.sqrt(a)) * 1.35 * 10) / 10;
+};
+export const etaMin = (s: { lat: number; lng: number }) => Math.round(20 + (distanceKm(s) / 20) * 60);
 
 const d = (daysAgo: number) => new Date(Date.now() - daysAgo * 864e5).toISOString().slice(0, 10);
 const hist = (pattern: string) => pattern.split('').map((c, i) => ({ date: d((pattern.length - i) * 6 - 2), onTime: c === '1' }));
@@ -26,6 +34,7 @@ function seed(): State {
     { id: 'doodh', name: 'Doodh (milk)', hi: 'दूध', unit: 'L', qty: 18, reorder: 10, par: 30, aliases: ['doodh', 'dudh', 'milk', 'दूध'] },
     { id: 'dahi', name: 'Dahi (curd)', hi: 'दही', unit: 'kg', qty: 7, reorder: 4, par: 10, aliases: ['dahi', 'curd', 'yogurt', 'दही'] },
     { id: 'butter', name: 'Butter', hi: 'मक्खन', unit: 'kg', qty: 4, reorder: 2, par: 5, aliases: ['butter', 'makhan', 'makkhan', 'loni', 'मक्खन'] },
+    { id: 'ghee', name: 'Ghee', hi: 'घी', unit: 'kg', qty: 3, reorder: 2, par: 5, aliases: ['ghee', 'ghi', 'tup', 'desi ghee', 'घी'] },
     { id: 'cream', name: 'Fresh cream', hi: 'मलाई', unit: 'L', qty: 3, reorder: 2, par: 5, aliases: ['cream', 'malai', 'fresh cream'] },
     { id: 'atta', name: 'Atta', hi: 'आटा', unit: 'kg', qty: 22, reorder: 10, par: 30, aliases: ['atta', 'aata', 'wheat flour', 'kanik', 'आटा'] },
     { id: 'maida', name: 'Maida', hi: 'मैदा', unit: 'kg', qty: 9, reorder: 5, par: 15, aliases: ['maida', 'refined flour', 'मैदा'] },
@@ -39,13 +48,13 @@ function seed(): State {
     { id: 'cheeni', name: 'Cheeni (sugar)', hi: 'चीनी', unit: 'kg', qty: 10, reorder: 5, par: 15, aliases: ['cheeni', 'chini', 'sugar', 'shakkar', 'sakhar', 'चीनी'] },
   ];
   const suppliers: Supplier[] = [
-    { id: 'sharma', name: 'Sharma Dairy & Provisions', owner: 'Rajesh Sharma', phone: '+91 98220 41xxx', area: 'Camp, Pune',
-      prices: { paneer: 340, doodh: 58, dahi: 90, butter: 520, cream: 210, atta: 42, maida: 40, chawal: 88, cheeni: 46, tel: 165, tamatar: 34, pyaaz: 32, aloo: 28, adrak: 140, mirchi: 80 },
+    { id: 'sharma', name: 'Sharma Dairy & Provisions', owner: 'Rajesh Sharma', phone: '+91 98220 41xxx', area: 'Camp, Pune', lat: 18.5146, lng: 73.8782,
+      prices: { ghee: 620, paneer: 340, doodh: 58, dahi: 90, butter: 520, cream: 210, atta: 42, maida: 40, chawal: 88, cheeni: 46, tel: 165, tamatar: 34, pyaaz: 32, aloo: 28, adrak: 140, mirchi: 80 },
       history: hist('1101111111') },
-    { id: 'gupta', name: 'Gupta Wholesale Mart', owner: 'Anil Gupta', phone: '+91 98500 77xxx', area: 'Market Yard, Pune',
-      prices: { paneer: 320, doodh: 55, dahi: 84, butter: 495, cream: 199, atta: 39, maida: 37, chawal: 82, cheeni: 43, tel: 158, tamatar: 30, pyaaz: 28, aloo: 25, adrak: 120, mirchi: 70 },
+    { id: 'gupta', name: 'Gupta Wholesale Mart', owner: 'Anil Gupta', phone: '+91 98500 77xxx', area: 'Market Yard, Pune', lat: 18.4867, lng: 73.8636,
+      prices: { ghee: 590, paneer: 320, doodh: 55, dahi: 84, butter: 495, cream: 199, atta: 39, maida: 37, chawal: 82, cheeni: 43, tel: 158, tamatar: 30, pyaaz: 28, aloo: 25, adrak: 120, mirchi: 70 },
       history: hist('1101101100') },
-    { id: 'patil', name: 'Patil Fresh Mandi', owner: 'Sunita Patil', phone: '+91 97640 12xxx', area: 'Gultekdi Mandi, Pune',
+    { id: 'patil', name: 'Patil Fresh Mandi', owner: 'Sunita Patil', phone: '+91 97640 12xxx', area: 'Hadapsar Mandi, Pune', lat: 18.5018, lng: 73.9260,
       prices: { tamatar: 28, pyaaz: 27, aloo: 24, adrak: 110, mirchi: 60 },
       history: hist('1011111111') },
   ];
@@ -152,7 +161,7 @@ export const tools = {
         supplier: s.id, name: s.name, covers_all: covered.length === its.length,
         missing: its.filter((i) => !covered.includes(i)).map((i) => i.name),
         rates: Object.fromEntries(covered.map((i) => [i.name, `₹${s.prices[i.id]}/${i.unit}`])),
-        estimated_total: fmt(cost), on_time: `${Math.round(rate * 10)} of last 10`, late_this_month: lateThisMonth(s), score,
+        estimated_total: fmt(cost), distance_km: distanceKm(s), typical_delivery_minutes: etaMin(s), on_time: `${Math.round(rate * 10)} of last 10`, late_this_month: lateThisMonth(s), score,
       };
     }).sort((a, b) => b.score - a.score);
     log('compare_suppliers', args, true, out.length ? `Best: ${out[0].name.split(' ')[0]} (score ${out[0].score})` : 'No items');

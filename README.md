@@ -63,7 +63,7 @@ Every call appears in the **Action log** with a timestamp, its arguments and its
 
 ## Mock data
 
-15 kitchen items (paneer, doodh, dahi, butter, cream, atta, maida, chawal, tamatar, pyaaz, aloo, adrak, hari mirch, oil, cheeni) with unit, quantity, reorder level and par. Three suppliers: **Sharma Dairy & Provisions** (pricier, 9 of 10 on time), **Gupta Wholesale Mart** (cheapest, late twice this month), **Patil Fresh Mandi** (vegetables only, punctual). Orders move pending → approved → placed → delivered.
+16 kitchen items (paneer, doodh, dahi, butter, ghee, cream, atta, maida, chawal, tamatar, pyaaz, aloo, adrak, hari mirch, oil, cheeni) with unit, quantity, reorder level and par. Three suppliers: **Sharma Dairy & Provisions** (pricier, 9 of 10 on time), **Gupta Wholesale Mart** (cheapest, late twice this month), **Patil Fresh Mandi** (vegetables only, punctual). Each has a location; the Suppliers tab maps them with road distance and typical delivery time, which the agent also uses to answer "how fast can it come?". Orders move pending → approved → placed → delivered.
 
 ## Run it
 
@@ -92,3 +92,7 @@ Open in Chrome, tap **Start shift**, allow the microphone, then hold the button 
 - `src/store.ts` — data, tools, idempotency, approval gate
 - `src/audio.ts` — mic worklet, audio playback, kitchen noise
 - `src/main.ts`, `src/style.css`, `index.html` — the kitchen-tablet UI
+
+## Credits
+
+Item images: [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) by Microsoft (MIT). Map: [Leaflet](https://leafletjs.com) with © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.

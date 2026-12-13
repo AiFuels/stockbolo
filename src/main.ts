@@ -1,4 +1,6 @@
-import { getState, subscribe, resetDemo, tools, isLow, onTimeRate, lateThisMonth, fmt, type State, type Order } from './store';
+import { getState, subscribe, resetDemo, tools, isLow, onTimeRate, lateThisMonth, fmt, distanceKm, etaMin, CAFE_POS, type State, type Order } from './store';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
 import { Mic, Speaker, KitchenNoise } from './audio';
 import { Agent } from './live';
 
@@ -123,7 +125,7 @@ function draw() {
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, r.width, r.height);
   const cx = r.width / 2, cy = r.height / 2, base = Math.min(cx, cy) * 0.62;
   const src = talking && mic.analyser ? (mic.analyser.getByteTimeDomainData(micBuf), micBuf) : speaker?.speaking ? (speaker.analyser.getByteTimeDomainData(spkBuf), spkBuf) : null;
-  const color = talking ? '255,178,63' : '61,220,151';
+  const color = talking ? '224,138,0' : '18,160,102';
   const n = smooth.length;
   for (let i = 0; i < n; i++) {
     let v = 0;
@@ -147,6 +149,7 @@ function renderStock(s: State) {
   if (!list.children.length) {
     list.innerHTML = s.items.map((i) => `
       <div class="row" id="row-${i.id}">
+        <div class="pic"><img src="/items/${i.id}.png" alt="" loading="lazy"></div>
         <div class="nm"><b>${esc(i.name)}</b><small>${esc(i.hi)}</small></div>
         <div class="meter"><div class="fill"></div><div class="tick" style="left:${(i.reorder / i.par) * 100}%"></div></div>
         <div class="qty"><span class="n"></span><small>${esc(i.unit)}</small></div>
@@ -202,18 +205,41 @@ function renderOrders(s: State) {
 }
 const waFormat = (t: string) => esc(t).replace(/\*(.+?)\*/g, '<b>$1</b>').replace(/\n/g, '<br>');
 
+let map: L.Map | undefined;
+const pins: Record<string, L.Marker> = {};
+const pinIcon = (cls: string, label: string) => L.divIcon({ className: '', html: `<div class="pin ${cls}"><span>${label}</span></div>`, iconSize: [30, 30], iconAnchor: [15, 30] });
+function renderMap(s: State) {
+  if (!map) {
+    map = L.map('map', { zoomControl: false, attributionControl: true, scrollWheelZoom: false });
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap contributors' }).addTo(map);
+    L.marker([CAFE_POS.lat, CAFE_POS.lng], { icon: pinIcon('cafe', '☕') }).addTo(map).bindTooltip('Kesar Café (you)', { direction: 'top', offset: [0, -28] });
+    for (const sp of s.suppliers) {
+      L.polyline([[CAFE_POS.lat, CAFE_POS.lng], [sp.lat, sp.lng]], { color: '#1f1a13', weight: 2, opacity: .35, dashArray: '4 6' }).addTo(map)
+        .bindTooltip(`${distanceKm(sp)} km · ~${etaMin(sp)} min`, { permanent: true, direction: 'center', className: 'dist' });
+    }
+    map.fitBounds(L.latLngBounds([[CAFE_POS.lat, CAFE_POS.lng], ...s.suppliers.map((x) => [x.lat, x.lng] as [number, number])]).pad(0.18));
+  }
+  for (const sp of s.suppliers) {
+    const r = onTimeRate(sp); const cls = r >= 0.85 ? 'ok' : r >= 0.7 ? 'mid' : 'bad';
+    const icon = pinIcon(cls, sp.name[0]);
+    if (pins[sp.id]) pins[sp.id].setIcon(icon);
+    else pins[sp.id] = L.marker([sp.lat, sp.lng], { icon }).addTo(map).bindTooltip(`${sp.name} · on time ${Math.round(r * 10)}/10`, { direction: 'top', offset: [0, -28] });
+  }
+}
+
 function renderSuppliers(s: State) {
   const ranked = [...s.suppliers].sort((a, b) => onTimeRate(b) - onTimeRate(a));
-  $('tab-suppliers').innerHTML = `<p class="lead">Punctuality decides the order: recommendation score is 60% on-time record, 40% price.</p>` + ranked.map((sp) => {
+  $('supList').innerHTML = ranked.map((sp) => {
     const r = onTimeRate(sp); const last = sp.history.slice(-10);
     const sample = ['paneer', 'doodh', 'tamatar'].map((k) => sp.prices[k] ? `<span>${k} ₹${sp.prices[k]}</span>` : `<span class="na">${k} —</span>`).join('');
     return `<article class="sup" id="sup-${sp.id}">
       <header><div><h3>${esc(sp.name)}</h3><small>${esc(sp.owner)} · ${esc(sp.area)}</small></div>
       <div class="ring" style="--p:${r * 100}"><b>${Math.round(r * 10)}<small>/10</small></b></div></header>
       <div class="dots">${last.map((h) => `<i class="${h.onTime ? 'ok' : 'bad'}" title="${h.date}${h.po ? ' · ' + h.po : ''}: ${h.onTime ? 'on time' : 'late'}"></i>`).join('')}<span>last 10 deliveries</span></div>
-      <div class="facts"><span class="${lateThisMonth(sp) ? 'bad' : 'ok'}">${lateThisMonth(sp)} late this month</span>${sample}</div>
+      <div class="facts"><span class="km">${distanceKm(sp)} km · ~${etaMin(sp)} min</span><span class="${lateThisMonth(sp) ? 'bad' : 'ok'}">${lateThisMonth(sp)} late this month</span>${sample}</div>
     </article>`;
   }).join('');
+  if ($('tab-suppliers').classList.contains('on')) { renderMap(s); map?.invalidateSize(); }
 }
 
 let lastLogId = 0;
@@ -253,6 +279,7 @@ $('tab-orders').addEventListener('click', (e) => {
 function switchTab(t: string) {
   document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', (b as HTMLElement).dataset.tab === t));
   document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('on', x.id === `tab-${t}`));
+  if (t === 'suppliers') requestAnimationFrame(() => { renderMap(getState()); map!.invalidateSize(); });
 }
 $('tabs').addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest('button'); if (b) switchTab(b.dataset.tab!); });
 $('noise').addEventListener('click', () => {
