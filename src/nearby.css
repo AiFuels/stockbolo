@@ -1,0 +1,26 @@
+/* "Nearby suppliers" section (src/nearby.ts). Uses the host page's variables with safe fallbacks. */
+.nearby { margin-top: 18px; padding-top: 16px; border-top: 1px dashed var(--line2, #d9dde3); display: grid; gap: 12px; min-width: 0; }
+.nb-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.nb-head h3 { font: 700 17px var(--display, inherit); margin: 0; }
+.nb-head small, .nb-muted, .nb-sub, .nb-attr { color: var(--dim, #6b7280); font-size: 12.5px; }
+.nb-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.nb-row input { flex: 1 1 200px; min-width: 0; }
+.nb-row input, .nb-row select { font: inherit; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line2, #d9dde3); background: #fff; }
+.nb-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 12px; }
+.nb-card, .nb-sup { background: #fff; border: 1px solid var(--line2, #d9dde3); border-radius: 14px; padding: 13px; display: grid; gap: 7px; align-content: start; min-width: 0; }
+.nb-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.nb-name { font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.nb-meta { display: flex; gap: 12px; flex-wrap: wrap; font-size: 13px; color: var(--muted, #4b5563); }
+.nb-rating b { color: var(--text, #111827); }
+.nb-addr { font-size: 13px; color: var(--muted, #4b5563); overflow-wrap: anywhere; }
+.nb-open, .nb-new, .nb-added { font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+.nb-open.yes { background: #e7f6ee; color: #0f7a4d; } .nb-open.no { background: #f3f4f6; color: #6b7280; }
+.nb-new { background: #fff3dc; color: #9a5b00; } .nb-added { background: #e7f6ee; color: #0f7a4d; align-self: center; }
+.nb-hours { font-size: 12.5px; color: var(--muted, #4b5563); } .nb-hours summary { cursor: pointer; }
+.nb-hours ul { margin: 6px 0 0; padding-left: 16px; display: grid; gap: 2px; }
+.nb-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 2px; }
+.nb-note { margin: 0; color: var(--muted, #4b5563); font-size: 14px; }
+.nb-err { margin: 0; color: var(--chili, #c62828); font-size: 14px; }
+.nb-loc { display: grid; gap: 8px; padding: 12px; border-radius: 12px; background: #fff; border: 1px solid var(--line2, #d9dde3); }
+.nb-found span { flex: 1 1 200px; font-size: 13px; }
+.nb-attr { margin: 0; text-align: right; }
