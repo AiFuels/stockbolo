@@ -15,6 +15,7 @@ GMAPS_KEY=$(personal-secret /stockbolo GMAPS_KEY)
 TICKET_SECRET=$(personal-secret /stockbolo TICKET_SECRET)
 GOOGLE_CLIENT_ID=$(personal-secret /stockbolo GOOGLE_CLIENT_ID)
 ADMIN_EMAILS=$(personal-secret /stockbolo ADMIN_EMAILS)
+PLACES_KEY=$(personal-secret /stockbolo PLACES_KEY)   # server-only, restricted to Places API (New)
 
 # Build with Cloud Build (the Maps browser key is baked into the frontend; it is referrer-restricted).
 cfg=$(mktemp); trap 'rm -f "$cfg" "$envf"' EXIT
@@ -33,11 +34,16 @@ cat > "$envf" <<YAML
 TICKET_SECRET: "$TICKET_SECRET"
 GOOGLE_CLIENT_ID: "$GOOGLE_CLIENT_ID"
 ADMIN_EMAILS: "$ADMIN_EMAILS"
+PLACES_KEY: "$PLACES_KEY"
 GCP_PROJECT: "$PROJECT"
 GCP_REGION: "$REGION"
 LIVE_MODEL: gemini-live-2.5-flash-native-audio
 YAML
-g run deploy "$SERVICE" --region "$REGION" --image "$IMAGE" --service-account "$RUNTIME_SA" \
+# TAG=name deploys a preview revision with no traffic at https://name---<service url>; stockbolo.com is unchanged.
+PREVIEW=${TAG:+--no-traffic --tag $TAG}
+g run deploy "$SERVICE" --region "$REGION" --image "$IMAGE" --service-account "$RUNTIME_SA" $PREVIEW \
   --env-vars-file "$envf" --allow-unauthenticated --timeout 3600 --min-instances 0 --max-instances 4 \
   --cpu 1 --memory 512Mi --concurrency 40
-g run services describe "$SERVICE" --region "$REGION" --format='value(status.url)'
+# A preview deploy pins traffic to the live revision; a normal deploy moves it back to the newest one.
+[ -n "$TAG" ] || g run services update-traffic "$SERVICE" --region "$REGION" --to-latest >/dev/null
+if [ -n "$TAG" ]; then g run services describe "$SERVICE" --region "$REGION" --format="value(status.traffic[].url)" | tr ';' '\n' | grep "$TAG---"; else g run services describe "$SERVICE" --region "$REGION" --format='value(status.url)'; fi

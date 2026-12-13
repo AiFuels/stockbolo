@@ -3,6 +3,7 @@ import { themes, isVenue, type Venue } from './world/themes';
 import { ledgerHeader } from './ledger';
 import type { createCafe } from './cafe';
 import { signIn, signOut, api, esc, when, returning } from './gauth';
+import { mountNearby, placeSupplierCard } from './nearby';
 
 // Decide how much 3D this device can take before downloading the 3D code at all.
 // 'none': no WebGL, a software renderer, or the owner chose the simple view.
@@ -207,6 +208,7 @@ function editCard(i: any = {}) {
   </div>`;
 }
 function supCard(s: any) {
+  if (s.source === 'google_places') return placeSupplierCard(s);
   const p = Math.round((s.onTime || 0) * 100);
   return `<div class="sc2"><div class="sc2-top"><div class="av">${initials(s.name)}</div><div class="ic-nm"><b>${esc(s.name)}</b><small>${esc(s.area || '')}</small></div><div class="pct ${p >= 90 ? 'ok' : p >= 80 ? 'mid' : 'neg'}">${p}%</div></div>
     <div class="ic-bar ok"><i style="width:${p}%"></i></div>
@@ -459,7 +461,7 @@ function render(receipt?: string) {
   }
   if (tab === 'suppliers') {
     summary = '<span>Ranked by on-time deliveries</span>';
-    body = `<div class="grid">${sups.map(supCard).join('') || '<p class="muted">No suppliers yet.</p>'}</div>`;
+    body = `<div class="grid">${sups.map(supCard).join('') || '<p class="muted">No suppliers yet.</p>'}</div><section class="nearby" id="nearby"></section>`;
   }
   if (tab === 'team') {
     if (!T) {
@@ -518,6 +520,8 @@ function render(receipt?: string) {
     page.querySelector<HTMLInputElement>('[name=name], [name=count]')?.focus({ preventScroll: true });
   }
   wire();
+  const nearby = dialog.querySelector<HTMLElement>('#nearby');
+  if (nearby) mountNearby(nearby, { role: ME.role, known: D.suppliers.map((s) => s.id), onAdded: async (name) => { D = await api('/api/account?op=data'); render(`${name} added as a supplier`); } });
 }
 
 function wire() {

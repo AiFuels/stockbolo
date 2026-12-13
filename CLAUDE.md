@@ -2,7 +2,8 @@
 
 ## Secrets: Infisical only
 - Infisical (secrets.secarc.app, org AiFuels, project AiFuels, env prod) is the single source of truth.
-  App secrets live in folder `/stockbolo`: TICKET_SECRET, GOOGLE_CLIENT_ID, GMAPS_KEY, ADMIN_EMAILS.
+  App secrets live in folder `/stockbolo`: TICKET_SECRET, GOOGLE_CLIENT_ID, GMAPS_KEY, ADMIN_EMAILS, PLACES_KEY
+  (server-only key for Places API (New), used by /api/places; see the cost notes at the top of api/places.ts).
 - Read with `personal-secret /stockbolo <NAME>`; write with `scripts/infisical-set.sh /stockbolo <NAME>` (value on stdin).
 - Never put a secret in the repo, a dashboard, or a command line. Deploys pull them from Infisical.
 

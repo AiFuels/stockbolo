@@ -1,5 +1,7 @@
 // Gemini Live session: push-to-talk audio in, native audio out, function calls run against the store.
 import { tools } from './store';
+import { placesDeclarations, placesTools, placesPrompt } from './places-tool';
+const allTools: Record<string, (a: any) => any> = { ...tools, ...placesTools } as any;
 
 const S = 'STRING', N = 'NUMBER', B = 'BOOLEAN', O = 'OBJECT', A = 'ARRAY';
 
@@ -65,6 +67,9 @@ WASTAGE:
 DAILY SUMMARY:
 - "Aaj ka hisaab", "summary do", "din kaisa raha" → call daily_summary and say it in 2–3 short sentences: spend approved, wastage cost and the biggest item, any late or short delivery, what is low now. Skip anything that is zero.
 
+NEW SUPPLIERS:
+- ${placesPrompt}
+
 Always use the tools for numbers; never invent stock, prices or punctuality. Tools are safe to call again if you were interrupted. Start the very first reply of the session with a 1-line greeting like "Namaste! Stock bolo, main likh leta hoon."`;
 
 export const AUTO_NOTE = `\n\nHANDS-FREE MODE: the microphone is always on in a loud kitchen. Ignore clatter, background chatter and speech that is clearly not meant for you; if you are unsure whether something was for you, stay silent. Keep replies extra short. Never answer a single stray syllable or noise fragment, and never repeat an answer you just gave.`;
@@ -102,7 +107,7 @@ export class Agent {
         model: j.model,
         generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } } },
         systemInstruction: { parts: [{ text: SYSTEM + (this.mode === 'auto' ? AUTO_NOTE : '') }] },
-        tools: [{ functionDeclarations: declarations }],
+        tools: [{ functionDeclarations: [...declarations, ...placesDeclarations] }],
         // Push-to-talk: we mark the start and end of speech ourselves, so clattering pans never "interrupt".
         // Always-on: Gemini's own voice detection, tuned down so it needs clear speech, not clatter.
         realtimeInputConfig: this.mode === 'ptt' ? { automaticActivityDetection: { disabled: true } } : {
@@ -144,14 +149,14 @@ export class Agent {
     if (sc?.interrupted) this.h.interrupted();
     if (sc?.turnComplete) this.h.turnDone();
     if (m.toolCall?.functionCalls?.length) {
-      const functionResponses = m.toolCall.functionCalls.map((fc: any) => {
+      // Some tools (find_suppliers) are async: wait for all, then answer in one toolResponse.
+      Promise.all(m.toolCall.functionCalls.map(async (fc: any) => {
         let result: any;
-        try { result = (tools as any)[fc.name]?.(fc.args || {}) ?? { ok: false, error: 'unknown tool' }; }
+        try { result = (await allTools[fc.name]?.(fc.args || {})) ?? { ok: false, error: 'unknown tool' }; }
         catch (e: any) { result = { ok: false, error: String(e?.message || e) }; }
         this.h.toolEvent(fc.name, fc.args, result);
         return { id: fc.id, name: fc.name, response: result };
-      });
-      this.send({ toolResponse: { functionResponses } });
+      })).then((functionResponses) => this.send({ toolResponse: { functionResponses } }));
     }
   }
 

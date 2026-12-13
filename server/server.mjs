@@ -50,6 +50,7 @@ const API = {
   '/api/account': () => import('./api/account.js'),
   '/api/admin': () => import('./api/admin.js'),
   '/api/config': () => import('./api/config.js'),
+  '/api/places': () => import('./api/places.js'),
 };
 const PAGES = { '/owner': '/owner.html', '/admin': '/admin.html', '/demo': '/demo.html', '/posts': '/posts.html', '/privacy': '/privacy.html' };
 
