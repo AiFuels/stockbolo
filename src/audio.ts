@@ -69,45 +69,89 @@ export class Speaker {
 
 // Kitchen ambience made from noise: exhaust hood rumble, a sizzling tawa, and random steel clatter.
 export class KitchenNoise {
-  ctx?: AudioContext; master?: GainNode; timer?: number; on = false;
-  start() {
+  // Simulated kitchen, played through the speakers only (never mixed into the mic stream):
+  // exhaust hum, tawa sizzle, tadka bursts, utensil clangs, a pressure-cooker whistle and staff chatter.
+  // Chatter clips are generated with macOS text-to-speech (public/noise/c1-c10.m4a), so no third-party audio.
+  ctx?: AudioContext; master?: GainNode; timers: number[] = []; on = false; volume = 0.8;
+  private clips: AudioBuffer[] = [];
+  setVolume(v: number) { this.volume = v; if (this.ctx && this.master && this.on) this.master.gain.setTargetAtTime(v * 1.6, this.ctx.currentTime, 0.1); }
+  private later(fn: () => void, min: number, max: number) { this.timers.push(window.setTimeout(() => { if (this.on) fn(); }, min + Math.random() * (max - min))); }
+  async start() {
     if (this.on) return; this.on = true;
     const ctx = this.ctx || (this.ctx = new AudioContext());
     ctx.resume();
-    this.master = ctx.createGain(); this.master.gain.value = 0; this.master.connect(ctx.destination);
-    this.master.gain.linearRampToValueAtTime(0.9, ctx.currentTime + 1);
+    const master = this.master = ctx.createGain(); master.gain.value = 0; master.connect(ctx.destination);
+    master.gain.linearRampToValueAtTime(this.volume * 1.6, ctx.currentTime + 1);
     const noise = (seconds: number, brown = false) => {
       const b = ctx.createBuffer(1, ctx.sampleRate * seconds, ctx.sampleRate); const d = b.getChannelData(0); let last = 0;
       for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; if (brown) { last = (last + 0.02 * w) / 1.02; d[i] = last * 3.5; } else d[i] = w; }
       return b;
     };
+    const white = noise(3);
     const loop = (buf: AudioBuffer, filter: BiquadFilterType, freq: number, gain: number, q = 0.7) => {
       const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true;
       const f = ctx.createBiquadFilter(); f.type = filter; f.frequency.value = freq; f.Q.value = q;
       const g = ctx.createGain(); g.gain.value = gain;
-      s.connect(f).connect(g).connect(this.master!); s.start();
+      s.connect(f).connect(g).connect(master); s.start();
       return g;
     };
-    loop(noise(4, true), 'lowpass', 400, 0.9);              // hood rumble
-    const sizzle = loop(noise(3), 'highpass', 4500, 0.06);  // tawa sizzle
-    const lfo = ctx.createOscillator(); const lg = ctx.createGain(); lfo.frequency.value = 0.3; lg.gain.value = 0.03; lfo.connect(lg).connect(sizzle.gain); lfo.start();
-    loop(noise(5), 'bandpass', 900, 0.08, 0.5);             // chatter-ish mid band
+    loop(noise(4, true), 'lowpass', 380, 0.8);               // exhaust fan / hood
+    loop(noise(4, true), 'bandpass', 120, 0.5, 2);           // fan motor hum
+    const sizzle = loop(white, 'highpass', 4200, 0.07);       // tawa sizzle
+    const lfo = ctx.createOscillator(); const lg = ctx.createGain(); lfo.frequency.value = 0.25; lg.gain.value = 0.04; lfo.connect(lg).connect(sizzle.gain); lfo.start();
+    loop(noise(5), 'bandpass', 700, 0.05, 0.6);               // room murmur
+
+    const burst = (freq: number, peak: number, dur: number, type: BiquadFilterType = 'highpass') => {
+      const s = ctx.createBufferSource(); s.buffer = white; const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq;
+      const g = ctx.createGain(); const t = ctx.currentTime;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      s.connect(f).connect(g).connect(master); s.start(t, Math.random()); s.stop(t + dur + 0.1);
+    };
+    const tadka = () => { burst(2500, 0.5, 2.5 + Math.random() * 2); this.later(tadka, 9000, 20000); };
+    this.later(tadka, 3000, 8000);
+
     const clang = () => {
-      if (!this.on) return;
-      const t = ctx.currentTime; const n = 1 + Math.floor(Math.random() * 3);
+      const t = ctx.currentTime; const n = 1 + Math.floor(Math.random() * 4);
       for (let k = 0; k < n; k++) {
-        const o = ctx.createOscillator(); const g = ctx.createGain();
+        const o = ctx.createOscillator(); const g = ctx.createGain(); const t0 = t + k * (0.06 + Math.random() * 0.1);
         o.type = 'triangle'; o.frequency.value = 1200 + Math.random() * 2600;
-        g.gain.setValueAtTime(0.0001, t + k * 0.09); g.gain.exponentialRampToValueAtTime(0.12 + Math.random() * 0.1, t + k * 0.09 + 0.005);
-        g.gain.exponentialRampToValueAtTime(0.0001, t + k * 0.09 + 0.4 + Math.random() * 0.5);
-        o.connect(g).connect(this.master!); o.start(t + k * 0.09); o.stop(t + k * 0.09 + 1);
+        g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.18 + Math.random() * 0.15, t0 + 0.005);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.4 + Math.random() * 0.6);
+        o.connect(g).connect(master); o.start(t0); o.stop(t0 + 1.2);
       }
-      this.timer = window.setTimeout(clang, 600 + Math.random() * 2400);
+      this.later(clang, 500, 2500);
     };
     clang();
+
+    const whistle = () => {   // pressure cooker: a rising hiss with a whistle tone
+      const t = ctx.currentTime, dur = 1.8 + Math.random();
+      burst(1800, 0.35, dur, 'bandpass');
+      const o = ctx.createOscillator(); const g = ctx.createGain(); o.type = 'sine';
+      o.frequency.setValueAtTime(1900, t); o.frequency.linearRampToValueAtTime(2600, t + 0.4); o.frequency.setValueAtTime(2600, t + dur);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.12, t + 0.3); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g).connect(master); o.start(t); o.stop(t + dur + 0.1);
+      this.later(whistle, 25000, 45000);
+    };
+    this.later(whistle, 6000, 12000);
+
+    if (!this.clips.length) {
+      this.clips = (await Promise.all(Array.from({ length: 10 }, (_, i) => fetch(`/noise/c${i + 1}.m4a`).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).catch(() => null)))).filter(Boolean) as AudioBuffer[];
+    }
+    const chatter = () => {   // staff calling orders across the kitchen: varied pitch, slightly muffled, panned
+      if (this.clips.length) {
+        const s = ctx.createBufferSource(); s.buffer = this.clips[Math.floor(Math.random() * this.clips.length)];
+        s.playbackRate.value = 0.88 + Math.random() * 0.24;
+        const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 2600 + Math.random() * 1500;
+        const g = ctx.createGain(); g.gain.value = 0.22 + Math.random() * 0.2;
+        const p = ctx.createStereoPanner(); p.pan.value = Math.random() * 1.6 - 0.8;
+        s.connect(f).connect(g).connect(p).connect(master); s.start();
+      }
+      this.later(chatter, 1500, 5000);
+    };
+    chatter(); this.later(chatter, 800, 2000);
   }
   stop() {
-    this.on = false; clearTimeout(this.timer);
+    this.on = false; this.timers.forEach(clearTimeout); this.timers = [];
     if (this.ctx && this.master) { const m = this.master; m.gain.linearRampToValueAtTime(0, this.ctx.currentTime + 0.4); setTimeout(() => m.disconnect(), 500); }
   }
 }

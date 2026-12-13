@@ -46,11 +46,7 @@ function setStatus(s: string, detail?: string) {
   if (s === 'offline') setPtt('idle');
 }
 const shortModel = (m?: string) => (m || '').replace(/^models\//, '').replace(/-preview(-\d\d-\d{4})?/, '').replace('gemini-live-', 'Gemini Live ').replace('-flash-native-audio', ' Flash').replace(/^gemini-(\d[\d.]*)-live/, 'Gemini $1 Live').replace(/^gemini-/, 'Gemini ');
-function setLatency(ms: number) {
-  const el = $('latency'); el.querySelector('span')!.textContent = `${ms} ms to first word`;
-  el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
-  el.classList.toggle('slow', ms > 1500);
-}
+function setLatency(ms: number) { console.debug('first word after', ms, 'ms'); }
 
 // ---------------- agent ----------------
 const agent = new Agent({
@@ -62,7 +58,7 @@ const agent = new Agent({
     speaker?.play(b);
   },
   interrupted: () => { speaker?.stop(); if (mode === 'auto') sysNote('↯ interrupted', 'cut'); },
-  turnDone: () => { cur = null; if (mode === 'auto') waitingFirstAudio = true; setTimeout(refreshCredits, 1500); },
+  turnDone: () => { cur = null; if (mode === 'auto') waitingFirstAudio = true; },
   toolEvent: (name, args, result) => {
     if (name === 'draft_purchase_order' && result?.ok) switchTab('orders');
     if (name === 'place_order' && result?.ok) switchTab('orders');
@@ -187,16 +183,6 @@ const PACKS: Record<string, [number, string]> = {
   cream: [1, '1 L pack'], atta: [10, '10 kg bag'], maida: [5, '5 kg bag'], chawal: [10, '10 kg bag'], tamatar: [5, '5 kg crate'],
   pyaaz: [5, '5 kg sack'], aloo: [5, '5 kg sack'], adrak: [0.5, '½ kg bag'], mirchi: [0.5, '½ kg bag'], tel: [5, '5 L tin'], cheeni: [5, '5 kg bag'],
 };
-let stockView: 'list' | 'cards' = (localStorage.getItem('bhandar-view') as any) || 'cards';
-function applyView() {
-  document.querySelectorAll('#viewSwitch button').forEach((b) => b.classList.toggle('on', (b as HTMLElement).dataset.view === stockView));
-  $('stockList').style.display = stockView === 'list' ? '' : 'none';
-  $('stockCards').style.display = stockView === 'cards' ? '' : 'none';
-}
-$('viewSwitch').addEventListener('click', (e) => {
-  const b = (e.target as HTMLElement).closest('button'); if (!b) return;
-  stockView = b.dataset.view as any; localStorage.setItem('bhandar-view', stockView); applyView();
-});
 function renderPacks(el: HTMLElement, i: Item) {
   const [size] = PACKS[i.id] || [1, ''];
   const n = Math.min(10, Math.max(1, Math.ceil(Math.max(i.par, i.qty) / size)));
@@ -211,17 +197,6 @@ function renderPacks(el: HTMLElement, i: Item) {
 function renderStock(s: State) {
   const low = s.items.filter(isLow).length;
   $('stockMeta').innerHTML = `${s.items.length} items · <b class="${low ? 'bad' : ''}">${low} low</b>`;
-  const list = $('stockList');
-  if (!list.children.length) {
-    list.innerHTML = s.items.map((i) => `
-      <div class="row" id="row-${i.id}">
-        <div class="pic"><img src="/items/${i.id}.png" alt="" loading="lazy"></div>
-        <div class="nm"><b>${esc(i.name)}</b><small>${esc(i.hi)}</small></div>
-        <div class="meter"><div class="fill"></div><div class="tick" style="left:${(i.reorder / i.par) * 100}%"></div></div>
-        <div class="qty"><span class="n"></span><small>${esc(i.unit)}</small></div>
-        <div class="chip"></div>
-      </div>`).join('');
-  }
   const cardsEl = $('stockCards');
   if (!cardsEl.children.length) {
     cardsEl.innerHTML = s.items.map((i) => `
@@ -240,21 +215,8 @@ function renderStock(s: State) {
       card.querySelector('.chip')!.textContent = i.qty === 0 ? 'Out' : isLow(i) ? 'Low' : 'OK';
       const n = card.querySelector('.n') as HTMLElement;
       if (before === undefined) n.textContent = String(i.qty);
-      else if (before !== i.qty) { countUp(n, before, i.qty); card.classList.remove('flash', 'up', 'down'); void card.offsetWidth; card.classList.add('flash', i.qty > before ? 'up' : 'down'); if (stockView === 'cards') card.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+      else if (before !== i.qty) { countUp(n, before, i.qty); card.classList.remove('flash', 'up', 'down'); void card.offsetWidth; card.classList.add('flash', i.qty > before ? 'up' : 'down'); card.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
       renderPacks(card.querySelector('.packs') as HTMLElement, i);
-    }
-    const row = $(`row-${i.id}`); if (!row) continue;
-    const before = prevQty.get(i.id);
-    const pct = Math.min(100, (i.qty / i.par) * 100);
-    (row.querySelector('.fill') as HTMLElement).style.width = pct + '%';
-    row.classList.toggle('low', isLow(i)); row.classList.toggle('zero', i.qty === 0);
-    row.querySelector('.chip')!.textContent = i.qty === 0 ? 'Out' : isLow(i) ? 'Low' : 'OK';
-    const n = row.querySelector('.n') as HTMLElement;
-    if (before === undefined) n.textContent = String(i.qty);
-    else if (before !== i.qty) {
-      countUp(n, before, i.qty);
-      row.classList.remove('flash', 'up', 'down'); void row.offsetWidth; row.classList.add('flash', i.qty > before ? 'up' : 'down');
-      if (stockView === 'list') row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     }
     prevQty.set(i.id, i.qty);
   }
@@ -430,12 +392,13 @@ function switchTab(t: string) {
   if (t === 'suppliers') requestAnimationFrame(() => { renderMap(getState()); map!.invalidateSize(); });
 }
 $('tabs').addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest('button'); if (b) switchTab(b.dataset.tab!); });
+$('noiseVol').addEventListener('input', (e) => noise.setVolume(Number((e.target as HTMLInputElement).value)));
 $('noise').addEventListener('click', () => {
   const b = $('noise'); const on = b.getAttribute('aria-pressed') !== 'true';
   b.setAttribute('aria-pressed', String(on)); on ? noise.start() : noise.stop();
   document.body.classList.toggle('noisy', on);
 });
-$('reset').addEventListener('click', () => { if (confirm('Reset stock, orders and supplier records to the starting demo data?')) { prevQty.clear(); orderHtml.clear(); $('tab-orders').innerHTML = ''; $('stockList').innerHTML = ''; $('stockCards').innerHTML = ''; resetDemo(); tEl.innerHTML = ''; cur = null; sysNote('Demo kitchen reset'); } });
+$('reset').addEventListener('click', () => { if (confirm('Reset stock, orders and supplier records to the starting demo data?')) { prevQty.clear(); orderHtml.clear(); $('tab-orders').innerHTML = ''; $('stockCards').innerHTML = ''; resetDemo(); tEl.innerHTML = ''; cur = null; sysNote('Demo kitchen reset'); } });
 let toastT = 0;
 function toast(msg: string, kind = '') {
   const t = $('toast'); t.textContent = msg; t.className = `toast show ${kind}`;
@@ -456,22 +419,5 @@ $('asks').addEventListener('click', (e) => {
   agent.note(b.textContent!);
 });
 
-// Credits left out of the $100 Google Cloud credit (metered by the proxy from Gemini's token counts).
-async function refreshCredits() {
-  try {
-    const u = await (await fetch('/api/usage')).json();
-    if (u.spent == null) return;
-    const left = Math.max(0, u.budget - u.spent);
-    const el = $('credits');
-    el.querySelector('b')!.textContent = '$' + (left >= 99.995 ? left.toFixed(0) : left.toFixed(2));
-    el.querySelector('small')!.textContent = `of $${u.budget}`;
-    (el.querySelector('.c-bar i') as HTMLElement).style.width = (left / u.budget) * 100 + '%';
-    el.title = `About $${u.spent.toFixed(4)} used over ${u.turns} turns (${u.tokens.toLocaleString('en-IN')} tokens), estimated at list prices`;
-    el.classList.toggle('low', left / u.budget < 0.2);
-  } catch {}
-}
-refreshCredits(); setInterval(refreshCredits, 20000);
-
 applyMode();
-applyView();
 (window as any).bhandar = { tools, getState, agent };
