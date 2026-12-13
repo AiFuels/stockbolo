@@ -1,0 +1,128 @@
+// Gemini Live session: push-to-talk audio in, native audio out, function calls run against the store.
+import { GoogleGenAI, Modality, Type, type Session, type LiveServerMessage, type FunctionDeclaration } from '@google/genai';
+import { tools } from './store';
+
+const S = Type.STRING, N = Type.NUMBER, B = Type.BOOLEAN, O = Type.OBJECT, A = Type.ARRAY;
+
+export const declarations: FunctionDeclaration[] = [
+  { name: 'get_stock', description: 'Read current stock. Optionally one item (Hindi/Marathi/English name all fine).', parameters: { type: O, properties: { item: { type: S } } } },
+  { name: 'update_stock', description: 'Write counted stock (absolute quantities, not deltas). Only call AFTER reading the counts back to the cook and hearing a yes; set read_back_confirmed=true. Safe to repeat.',
+    parameters: { type: O, required: ['updates', 'read_back_confirmed'], properties: {
+      updates: { type: A, items: { type: O, required: ['item', 'qty'], properties: { item: { type: S }, qty: { type: N, description: 'counted quantity; khatam = 0' }, unit: { type: S, description: 'kg, g, L, ml' } } } },
+      read_back_confirmed: { type: B } } } },
+  { name: 'get_low_stock', description: 'Items at or below their reorder level, with a suggested order quantity (up to par level).', parameters: { type: O, properties: {} } },
+  { name: 'compare_suppliers', description: 'Rank suppliers for some items by on-time delivery record and price. Use before recommending a supplier.', parameters: { type: O, required: ['items'], properties: { items: { type: A, items: { type: S } } } } },
+  { name: 'draft_purchase_order', description: 'Draft a purchase order for one supplier. Creates a PENDING order that the owner must approve. Repeating the same draft does not duplicate it.',
+    parameters: { type: O, required: ['supplier', 'items'], properties: {
+      supplier: { type: S, description: 'sharma, gupta or patil' },
+      items: { type: A, items: { type: O, required: ['item', 'qty'], properties: { item: { type: S }, qty: { type: N } } } },
+      reason: { type: S, description: 'one line on why this supplier' } } } },
+  { name: 'approve_order', description: 'Record the OWNER\'s spoken approval. Only call when the owner clearly said yes to sending this order (e.g. "haan, bhej do", "approve", "ho, pathva"). Never on your own.',
+    parameters: { type: O, required: ['po_id', 'spoken_by_owner'], properties: { po_id: { type: S }, spoken_by_owner: { type: S, description: 'the exact approval words heard' } } } },
+  { name: 'place_order', description: 'Send an APPROVED order to the supplier on WhatsApp. Refused if not approved. Never sends twice.', parameters: { type: O, required: ['po_id'], properties: { po_id: { type: S } } } },
+  { name: 'mark_delivered', description: 'Record a delivery as on time or late. Updates the supplier punctuality record and adds the stock.', parameters: { type: O, required: ['po_id', 'on_time'], properties: { po_id: { type: S }, on_time: { type: B } } } },
+  { name: 'list_orders', description: 'Recent purchase orders and their status.', parameters: { type: O, properties: {} } },
+];
+
+export const SYSTEM = `You are "Bhandar", the voice stock-and-ordering assistant in the busy kitchen of Kesar Café, Pune.
+The cook talks to you with push-to-talk while working. They speak Hindi, Marathi, Hinglish or English. Reply in the same mix they use,, warm and brisk. 1–2 short sentences. No filler, no lists read aloud.
+
+COUNTING (closing stock):
+- When the cook says counts ("paneer 2 kilo bacha, doodh khatam, tamatar 5 kilo"), DO NOT write yet. Read them back in one quick line and ask "sahi hai?". Example: "Paneer 2 kilo, doodh zero, tamatar 5 kilo — sahi hai?"
+- Number words: khatam/nil/zero = 0, aadha = 0.5, paav = 0.25, sava = +0.25, dedh = 1.5, dhai = 2.5, saadhe X = X.5. Doodh is in litres.
+- If the cook corrects you ("nahi, paneer 3 kilo"), use the new number, read back only what changed, and confirm. "Nahi X, baaki sahi" counts as confirmation of the rest.
+- On a yes (haan, ho, sahi, correct, theek hai, bilkul) call update_stock with ALL confirmed counts and read_back_confirmed=true. Then immediately call get_low_stock.
+- If noise made an item unclear, ask again for just that item. Never guess a number.
+
+LOW STOCK AND SUPPLIER:
+- Say briefly what is low. Then call compare_suppliers for the low items and recommend the top one, citing price AND punctuality in one sentence, e.g. "Sharma ₹340 kilo, 10 mein se 9 baar time pe; Gupta ₹320 sasta hai par is mahine 2 baar late." Patil only sells vegetables.
+- Ask if you should draft the order. On yes call draft_purchase_order with the suggested quantities (one order per supplier). Then say it is waiting for owner approval.
+
+APPROVAL GATE (strict):
+- Never call place_order on an order that is not approved. Owners approve on the manager panel, or by saying something like "haan, bhej do" / "approve kar do" / "ho, pathva".
+- On spoken approval: call approve_order with the exact words, then place_order, then confirm "WhatsApp pe bhej diya".
+- Messages starting with [Manager panel] are events from the owner's screen, not the cook speaking. Acknowledge them in one short sentence.
+
+DELIVERY:
+- "Sharma ka maal aa gaya, time pe" → mark_delivered(on_time=true); "late aaya" → on_time=false. Mention the new on-time score in one line.
+
+Always use the tools for numbers; never invent stock, prices or punctuality. Tools are safe to call again if you were interrupted. Start the very first reply of the session with a 1-line greeting like "Namaste! Stock bolo, main likh leta hoon."`;
+
+type Handlers = {
+  status: (s: 'offline' | 'connecting' | 'live' | 'error', detail?: string) => void;
+  inText: (t: string) => void;
+  outText: (t: string) => void;
+  audio: (b64: string) => void;
+  interrupted: () => void;
+  turnDone: () => void;
+  toolEvent: (name: string, args: any, result: any) => void;
+};
+
+export class Agent {
+  session?: Session; model = ''; resumeHandle?: string; closing = false; connected = false;
+  constructor(private h: Handlers) {}
+
+  async connect() {
+    this.closing = false;
+    this.h.status('connecting');
+    const r = await fetch('/api/token', { method: 'POST' });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.token) { this.h.status('error', j.error || `token ${r.status}`); throw new Error(j.error || 'token failed'); }
+    this.model = j.model;
+    const ai = new GoogleGenAI({ apiKey: j.token, httpOptions: { apiVersion: 'v1alpha' } });
+    this.session = await ai.live.connect({
+      model: j.model,
+      config: {
+        responseModalities: [Modality.AUDIO],
+        systemInstruction: SYSTEM,
+        tools: [{ functionDeclarations: declarations }],
+        inputAudioTranscription: {},
+        outputAudioTranscription: {},
+        // Push-to-talk: we mark the start and end of speech ourselves, so clattering pans never "interrupt".
+        realtimeInputConfig: { automaticActivityDetection: { disabled: true } },
+        speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } },
+        sessionResumption: this.resumeHandle ? { handle: this.resumeHandle } : {},
+        contextWindowCompression: { slidingWindow: {} },
+      },
+      callbacks: {
+        onopen: () => {},
+        onmessage: (m) => this.onMessage(m),
+        onerror: (e: any) => this.h.status('error', e?.message || 'connection error'),
+        onclose: (e: any) => {
+          this.connected = false;
+          if (this.closing) { this.h.status('offline'); return; }
+          if (e?.code === 1000 || this.resumeHandle) { this.h.status('connecting', 'reconnecting…'); setTimeout(() => this.connect().catch(() => {}), 400); }
+          else this.h.status('error', e?.reason || `closed (${e?.code})`);
+        },
+      },
+    });
+    this.connected = true;
+    this.h.status('live', this.model);
+  }
+
+  private onMessage(m: LiveServerMessage) {
+    if (m.sessionResumptionUpdate?.resumable && m.sessionResumptionUpdate.newHandle) this.resumeHandle = m.sessionResumptionUpdate.newHandle;
+    const sc = m.serverContent;
+    if (sc?.inputTranscription?.text) this.h.inText(sc.inputTranscription.text);
+    if (sc?.outputTranscription?.text) this.h.outText(sc.outputTranscription.text);
+    for (const p of sc?.modelTurn?.parts || []) if (p.inlineData?.data) this.h.audio(p.inlineData.data);
+    if (sc?.interrupted) this.h.interrupted();
+    if (sc?.turnComplete) this.h.turnDone();
+    if (m.toolCall?.functionCalls?.length) {
+      const responses = m.toolCall.functionCalls.map((fc) => {
+        let result: any;
+        try { result = (tools as any)[fc.name!]?.(fc.args || {}) ?? { ok: false, error: 'unknown tool' }; }
+        catch (e: any) { result = { ok: false, error: String(e?.message || e) }; }
+        this.h.toolEvent(fc.name!, fc.args, result);
+        return { id: fc.id, name: fc.name, response: result };
+      });
+      this.session?.sendToolResponse({ functionResponses: responses });
+    }
+  }
+
+  startTalking() { this.session?.sendRealtimeInput({ activityStart: {} }); }
+  audio(b64: string) { this.session?.sendRealtimeInput({ audio: { data: b64, mimeType: 'audio/pcm;rate=16000' } }); }
+  stopTalking() { this.session?.sendRealtimeInput({ activityEnd: {} }); }
+  note(text: string) { this.session?.sendClientContent({ turns: [{ role: 'user', parts: [{ text }] }], turnComplete: true }); }
+  close() { this.closing = true; this.resumeHandle = undefined; this.session?.close(); }
+}
