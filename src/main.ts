@@ -213,14 +213,12 @@ function renderStock(s: State) {
     }
     prevQty.set(i.id, i.qty);
   }
-  $('ticker').innerHTML = s.log.slice(0, 3).map(logLine).join('') || '<div class="tick-empty">Tool calls appear here as the agent works</div>';
 }
 function countUp(el: HTMLElement, a: number, b: number) {
   const t0 = performance.now(), dur = 700;
   const step = (t: number) => { const k = Math.min(1, (t - t0) / dur); const e = 1 - Math.pow(1 - k, 3); const v = a + (b - a) * e; el.textContent = String(k < 1 ? Math.round(v * 10) / 10 : b); if (k < 1) requestAnimationFrame(step); };
   requestAnimationFrame(step);
 }
-const logLine = (l: State['log'][number]) => `<div class="ll ${l.ok ? '' : 'err'}"><time>${time(l.at)}</time><code>${esc(l.tool)}</code><span>${esc(l.summary)}</span>${l.by !== 'agent' ? `<em>${l.by}</em>` : ''}</div>`;
 
 const STEPS: [Order['status'], string][] = [['pending', 'Drafted'], ['approved', 'Approved'], ['placed', 'Sent'], ['delivered', 'Delivered']];
 function renderOrders(s: State) {
@@ -336,8 +334,8 @@ function renderSuppliers(s: State) {
 
 let lastLogId = 0;
 function renderLog(s: State) {
-  $('tab-log').innerHTML = s.log.length ? s.log.map((l) => `<div class="le ${l.ok ? '' : 'err'} ${l.id > lastLogId ? 'new' : ''}"><time>${time(l.at)}</time><div><code>${esc(l.tool)}</code>${l.by !== 'agent' ? `<em>${l.by}</em>` : ''}<p>${esc(l.summary)}</p>${Object.keys(l.args || {}).length ? `<pre>${esc(JSON.stringify(l.args))}</pre>` : ''}</div></div>`).join('')
-    : `<div class="blank"><div class="ic">⌁</div><b>No tool calls yet</b><p>Every function Gemini calls is logged here with a timestamp.</p></div>`;
+  $('tab-log').innerHTML = s.log.length ? s.log.map((l) => `<div class="le ${l.ok ? '' : 'err'} ${l.id > lastLogId ? 'new' : ''}"><time>${time(l.at)}</time><div><b class="le-n">${esc(actionName(l.tool))}</b>${l.by !== 'agent' ? `<em>${l.by}</em>` : ''}<p>${esc(l.summary)}</p></div></div>`).join('')
+    : `<div class="blank"><div class="ic">⌁</div><b>Nothing yet</b><p>Everything StockBolo does shows up here as it happens.</p></div>`;
   lastLogId = s.log[0]?.id || 0;
 }
 
@@ -355,27 +353,29 @@ const ICON: Record<string, string> = {
   list: svg('<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>'),
   cafe: svg('<path d="M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M16 10h1.5a2.5 2.5 0 0 1 0 5H16M8 3v3M12 3v3"/>'),
 };
-const TOOLS: [string, string, string, 'read' | 'write' | 'gate', string][] = [
-  ['get_stock', ICON.box, 'Read stock for any item, in Hindi, Marathi or English names', 'read', 'Read only'],
-  ['update_stock', ICON.pen, 'Save the counted stock', 'write', 'Only after read-back + “haan” · repeat-safe'],
-  ['get_low_stock', ICON.alert, 'Find what is at or below reorder level', 'read', 'Read only'],
-  ['compare_suppliers', ICON.scale, 'Rank suppliers on punctuality, price, delivery time and availability', 'read', 'Read only'],
-  ['draft_purchase_order', ICON.doc, 'Draft an order for one supplier', 'write', 'Stays pending · no duplicates'],
-  ['approve_order', ICON.check, 'Record the owner’s spoken approval', 'gate', 'Only on the owner’s clear yes · exact words kept'],
-  ['place_order', ICON.send, 'Send the approved order to the supplier', 'gate', 'Refused unless approved · never sends twice'],
-  ['mark_delivered', ICON.truck, 'Record a delivery as on time or late', 'write', 'Updates punctuality, delivery time and stock'],
-  ['list_orders', ICON.list, 'Recent orders and their status', 'read', 'Read only'],
+const TOOLS: [string, string, string, string, 'read' | 'write' | 'gate', string][] = [
+  ['get_stock', ICON.box, 'Check stock', 'Looks up any item by its Hindi, Marathi or English name', 'read', ''],
+  ['update_stock', ICON.pen, 'Update stock', 'Saves the count you just said', 'write', 'Reads it back to you first'],
+  ['get_low_stock', ICON.alert, 'Find what’s running low', 'Anything at or below its reorder level', 'read', ''],
+  ['compare_suppliers', ICON.scale, 'Pick a supplier', 'Ranks suppliers on punctuality, price, delivery time and stock', 'read', ''],
+  ['draft_purchase_order', ICON.doc, 'Draft an order', 'Prepares an order for one supplier', 'write', 'Waits for the owner'],
+  ['approve_order', ICON.check, 'Approve an order', 'Records the owner’s yes, in their own words', 'gate', 'Only on a clear yes'],
+  ['place_order', ICON.send, 'Send an order', 'Sends the approved order to the supplier', 'gate', 'Never without approval, never twice'],
+  ['mark_delivered', ICON.truck, 'Log a delivery', 'Marks it on time or late and updates the supplier’s score', 'write', ''],
+  ['list_orders', ICON.list, 'Show orders', 'Recent orders and where each one stands', 'read', ''],
 ];
+const ACTION_NAME: Record<string, string> = Object.fromEntries(TOOLS.map((t) => [t[0], t[2]]));
+const actionName = (tool: string) => ACTION_NAME[tool] || tool.replace(/_/g, ' ');
 const lastCounts: Record<string, number> = {};
 function renderTools(s: State) {
   const counts: Record<string, number> = {}, blocked: Record<string, number> = {}, last: Record<string, number> = {};
   for (const l of s.log) { if (l.by !== 'agent') continue; counts[l.tool] = (counts[l.tool] || 0) + 1; if (!l.ok) blocked[l.tool] = (blocked[l.tool] || 0) + 1; last[l.tool] = Math.max(last[l.tool] || 0, l.at); }
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
-  $('tab-tools').innerHTML = `<p class="lead"><b>${TOOLS.length} tools</b> Gemini can call by itself · <b>${total}</b> calls this session. Writes need a read-back; sending needs the owner.</p>
-    <div class="tgrid">${TOOLS.map(([n, ic, what, kind, guard]) => `<div class="tool ${kind} ${(counts[n] || 0) > (lastCounts[n] ?? (counts[n] || 0)) ? 'hit' : ''}">
-      <div class="t-top"><span class="t-ic">${ic}</span><span class="t-kind">${kind === 'read' ? 'Read' : kind === 'write' ? 'Write' : 'Approval gate'}</span><b class="t-n">${counts[n] || 0}<small>×</small></b></div>
-      <code>${n}</code><p>${what}</p><small class="t-guard">${guard}</small>
-      ${last[n] ? `<small class="t-last">last ${time(last[n])}${blocked[n] ? ` · <em>${blocked[n]} refused</em>` : ''}</small>` : ''}</div>`).join('')}</div>`;
+  $('tab-tools').innerHTML = `<p class="lead"><b>${TOOLS.length} things</b> StockBolo can do on its own · <b>${total}</b> done this session. Changes are read back first; sending needs the owner’s yes.</p>
+    <div class="tgrid">${TOOLS.map(([n, ic, name, what, kind, guard]) => `<div class="tool ${kind} ${(counts[n] || 0) > (lastCounts[n] ?? (counts[n] || 0)) ? 'hit' : ''}">
+      <div class="t-top"><span class="t-ic">${ic}</span><span class="t-kind">${kind === 'read' ? 'Looks up' : kind === 'write' ? 'Changes' : 'Needs owner'}</span><b class="t-n">${counts[n] || 0}<small>×</small></b></div>
+      <b class="t-name">${name}</b><p>${what}</p>${guard ? `<small class="t-guard">${guard}</small>` : ''}
+      ${last[n] ? `<small class="t-last">Last at ${time(last[n])}${blocked[n] ? ` · <em>${blocked[n]} refused</em>` : ''}</small>` : ''}</div>`).join('')}</div>`;
   for (const [n] of TOOLS) lastCounts[n] = counts[n] || 0;
 }
 

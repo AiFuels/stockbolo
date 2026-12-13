@@ -47,7 +47,7 @@
       <section class="panel stock">
         <div class="panel-h"><h2>Stock</h2><div class="sh-right"><span class="hint" id="stockMeta"></span></div></div>
         <div class="stock-cards" id="stockCards"></div>
-        <div class="ticker" id="ticker"></div>
+        
       </section>
 
       <div class="right">
@@ -78,10 +78,12 @@
           </div>
           <div class="transcript" id="transcript">
             <div class="empty">
-              <p>Try saying</p>
-              <q>“Paneer 2 kilo bacha, doodh khatam, tamatar 5 kilo”</q>
-              <q>“Nahi, paneer 3 kilo”</q>
-              <q>“Haan, Sharma ko bhej do”</q>
+              <p>Things you can say</p>
+              <ol class="tries">
+                <li><span>Count</span><q>Paneer 2 kilo bacha, doodh khatam, tamatar 5 kilo</q></li>
+                <li><span>Correct</span><q>Nahi, paneer 3 kilo</q></li>
+                <li><span>Approve</span><q>Haan, Sharma ko bhej do</q></li>
+              </ol>
             </div>
           </div>
           <form class="typebox" id="typeForm" autocomplete="off"><input id="typeIn" type="text" placeholder="Type instead…" aria-label="Type a message instead of speaking" /><button type="submit" aria-label="Send"><svg viewBox="0 0 24 24"><path d="M3 11.5 21 3l-8.5 18-2-7.5z"/></svg></button></form>
@@ -91,8 +93,8 @@
           <nav class="tabs" id="tabs">
             <button data-tab="orders" class="on">Approvals <b id="pendingCount"></b></button>
             <button data-tab="suppliers">Suppliers</button>
-            <button data-tab="tools">Tools</button>
-            <button data-tab="log">Log</button>
+            <button data-tab="tools">Actions</button>
+            <button data-tab="log">Activity</button>
           </nav>
           <div class="tab orders on" id="tab-orders"></div>
           <div class="tab suppliers" id="tab-suppliers">
