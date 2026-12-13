@@ -1,5 +1,11 @@
 node_modules
 dist
+server/api
 .env*
 .vercel
 .git
+proxy
+docs
+tests
+*.md
+.nvmrc

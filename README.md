@@ -162,14 +162,24 @@ Orders go to whoever turns up on time, not just whoever is cheapest today.
 <details>
 <summary><b>Run locally</b></summary>
 
+Node 22 (see `.nvmrc`; Cloud Run runs `node:22-slim`).
+
 ```bash
-npm install
-GEMINI_API_KEY=your-key npm run dev     # http://localhost:5173
+npm ci
+npm run dev:server   # server/server.mjs on :8080, the same server Cloud Run runs (/api, /live)
+npm run dev          # http://localhost:5173, Vite forwards /api and the /live WebSocket to :8080
 ```
 
-That uses the Gemini API directly. For the Vertex AI path, deploy the Worker in `proxy/` to Cloudflare and set the variables below.
+Dev and prod share one backend: there is no separate dev API. Signed-in features and `/api/places` need
+`GCP_SA_JSON` (`personal-secret /gemini AIFUELS_LABS_SA_JSON`) and `PLACES_KEY` in the `dev:server` environment.
+The Live proxy gets its Vertex AI token from the Cloud Run metadata server, so live voice works only on Cloud Run
+(a tagged preview revision is the way to try it, see `scripts/deploy-gcp.sh`).
 
-Code map: `src/live.ts` (Live session, tools, prompt) · `src/store.ts` (data, tools, approval gate) · `src/audio.ts` (mic, playback, noise) · `src/app.ts` (the one page: 3D café, stations, books, sign-in) · `src/voice.ts` (voice dock) · `src/panels.ts` (orders, suppliers, actions, activity) · `src/cloud.ts` (signed-in café: Firestore sync) · `api/` (tickets, accounts) · `server/server.mjs` (Cloud Run server and Live proxy).
+Checks: `npm run typecheck`, `npm test` (unit tests, no credentials), `npm run lint`, `npm run build`
+(type-checks first, so a type error fails the build and the image). `npm run test:int` runs the Firestore
+role tests and needs `GCP_SA_JSON`.
+
+Code map: `src/live.ts` (Live session, tools, prompt) · `src/store.ts` (data, tools, approval gate) · `src/audio.ts` (mic, playback, noise) · `src/app.ts` (the one page: 3D café, stations, books, sign-in) · `src/voice.ts` (voice dock) · `src/panels.ts` (orders, suppliers, actions, activity) · `src/cloud.ts` (signed-in café: Firestore sync) · `api/` (accounts, admin, config, places; bundled into `server/api/`) · `server/server.mjs` (Cloud Run server and Live proxy).
 
 </details>
 
@@ -184,8 +194,10 @@ Everything runs as one Cloud Run service (`stockbolo`, project `aifuels-labs`, `
 | `GOOGLE_CLIENT_ID` | Google sign-in on / and /admin |
 | `ADMIN_EMAILS` | Who can open /admin |
 | `VITE_GMAPS_KEY` | Maps key baked into the frontend (referrer-restricted) |
+| `PLACES_KEY` | Server-only key for Places API (New), used by `/api/places` |
+| `CREDIT_BUDGET` | Credits meter budget in USD (default 100) |
 | `GCP_PROJECT`, `GCP_REGION`, `LIVE_MODEL` | Plain settings |
 
 </details>
 
-<sub>Item images: [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) by Microsoft (MIT). Map: [Leaflet](https://leafletjs.com) with © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.</sub>
+<sub>Item images: [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) by Microsoft (MIT). Maps: Google Maps, falling back to [Leaflet](https://leafletjs.com) with © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.</sub>

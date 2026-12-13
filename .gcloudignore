@@ -4,4 +4,7 @@ server/api
 .env*
 .vercel
 .git
-proxy/node_modules
+proxy
+docs
+tests
+*.md
