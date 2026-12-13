@@ -34,7 +34,7 @@ export async function signIn(mount: HTMLElement): Promise<void> {
       client_id: googleClientId, auto_select: true, use_fedcm_for_prompt: true,
       callback: (r: any) => { sessionStorage.setItem(KEY, r.credential); mount.innerHTML = ''; ok(); },
     });
-    google.accounts.id.renderButton(mount, { theme: 'filled_black', size: 'large', shape: 'pill', text: 'continue_with', width: 280 });
+    google.accounts.id.renderButton(mount, { theme: 'outline', size: 'large', shape: 'pill', text: 'continue_with', width: 300, logo_alignment: 'left' });
     google.accounts.id.prompt();
   });
 }

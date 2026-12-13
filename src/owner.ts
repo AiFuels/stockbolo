@@ -8,10 +8,48 @@ let editing: string | null = null;
 
 function gate(html: string) { main.innerHTML = `<section class="panel gate">${html}</section>`; }
 
+const ICON = {
+  mic: '<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
+  truck: '<svg viewBox="0 0 24 24"><path d="M3 6h11v10H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg>',
+  check: '<svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>',
+};
+const MARK = '<svg viewBox="0 0 32 32"><path d="M6 13h20l-2.2 10.6A3.5 3.5 0 0 1 20.4 26.5h-8.8a3.5 3.5 0 0 1-3.4-2.9z"/><rect x="12" y="7" width="8" height="4" rx="2"/></svg>';
+const mockCard = (name: string, qty: string, pct: number, low = false) =>
+  `<div class="mc ${low ? 'low' : ''}"><div class="mc-h"><b>${name}</b>${low ? '<span>Low</span>' : ''}</div><div class="mc-q">${qty}</div><div class="mc-bar"><i style="width:${pct}%"></i></div></div>`;
+
+function signInScreen() {
+  document.body.classList.add('signin');
+  main.innerHTML = `<div class="split">
+    <aside class="brandside">
+      <div class="bs-top"><div class="mark">${MARK}</div><div class="name">StockBolo</div></div>
+      <div class="bs-body">
+        <h1>Just say it.<br> We’ll stock it.</h1>
+        <ul class="perks">
+          <li>${ICON.mic}<span>Count stock by voice in Hindi, Marathi or Hinglish</span></li>
+          <li>${ICON.truck}<span>Picks the supplier who delivers on time</span></li>
+          <li>${ICON.check}<span>Nothing is ordered without your approval</span></li>
+        </ul>
+        <div class="mock" aria-hidden="true">
+          ${mockCard('Paneer', '2 kg', 25, true)}${mockCard('Doodh (milk)', '18 L', 60)}${mockCard('Tamatar', '9 kg', 60)}${mockCard('Hari mirch', '0.5 kg', 25, true)}
+        </div>
+      </div>
+    </aside>
+    <section class="signside">
+      <div class="sbox">
+        <h2 class="sh">Welcome to StockBolo</h2>
+        <p class="ssub">Sign in to manage your café’s stock, suppliers and orders.</p>
+        <div id="gbtn" class="gbtn"></div>
+        <p class="legal">By continuing you agree to our <a href="/privacy.html">Privacy policy</a>.</p>
+        <a class="demo" href="/">Try the voice demo without signing in →</a>
+      </div>
+    </section>
+  </div>`;
+}
+
 async function boot() {
-  gate(`<h1>Your kitchen, by voice.</h1><p>Sign in to manage your café's stock, suppliers and orders.</p><div id="gbtn"></div>
-    <p class="muted">The voice demo on the <a href="/">home page</a> works without signing in.</p>`);
+  signInScreen();
   await signIn(document.getElementById('gbtn')!);
+  document.body.classList.remove('signin');
   let me;
   try { me = await api('/api/account?op=me'); } catch (e: any) { return gate(`<p class="acc-err">${esc(e.message)}</p><button class="btn" onclick="location.reload()">Try again</button>`); }
   whoEl.innerHTML = `<div class="who">${me.user.picture ? `<img src="${esc(me.user.picture)}" referrerpolicy="no-referrer" alt="">` : ''}<span>${esc(me.user.email)}</span></div>
