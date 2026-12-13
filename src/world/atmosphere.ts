@@ -55,8 +55,10 @@ export function atmosphere(scene: T.Scene, models: T.Group) {
   const actors: {node: T.Object3D; x: number; z: number}[] = [];
   function bind() {
     actors.length = 0;
-    models.traverse(node => {
+    // Hidden (cached) venues keep their actors out of the contact shadows.
+    models.traverseVisible(node => {
       switch(node.userData.action) {
+        case 'greet': actors.push({node,x:.55,z:.5}); break;
         case 'pet': actors.push({node,x:.51,z:.57}); break;
         case 'chick': actors.push({node,x:.45,z:.42}); break;
         case 'deliveries': if (node.userData.moving) actors.push({node,x:.73,z:.62}); break;

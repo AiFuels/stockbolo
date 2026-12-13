@@ -61,7 +61,7 @@ function mintAwning(parent: T.Group) {
 function wheel(parent: T.Group, x: number, z: number) {
   const rim = group(parent, x, .419, z);
   for (const [radius, width, color] of [[.38, .042, iron], [.335, .022, steel]] as const) {
-    rim.add(new T.Mesh(new T.TorusGeometry(radius, width, 6, 20), material(color)));
+    rim.add(Object.assign(new T.Mesh(new T.TorusGeometry(radius, width, 6, 20), material(color)), { castShadow: true }));
   }
   for (let i = 0; i < 6; i++) {
     const dx = .334 * Math.cos(i * Math.PI / 6);
@@ -187,6 +187,7 @@ function tawaStall(parent: T.Group) {
   cyl(kettle, gold, 0, .47, 0, .216, .216, .026);
   const grip = new T.Mesh(new T.TorusGeometry(.245,.034,6,12,Math.PI), material(iron));
   grip.position.y = .431;
+  grip.castShadow = true;
   kettle.add(grip);
   for (const z of [-.316,.026,.367]) {
     cyl(kettle, '#b8542e', .617,.142,z,.136,.094,.282);
@@ -206,6 +207,7 @@ function parasol(parent: T.Group) {
     const cloth = new T.CylinderGeometry(.027, 1.58, .694, 3, 1, true, -Math.PI/12, Math.PI/6);
     const panel = new T.Mesh(cloth, material(color));
     panel.position.y = .347;
+    panel.castShadow = true;
     wedge.add(panel);
     box(wedge, color, 0, -.061, 1.523, .82, .139, .056);
     box(wedge, gold, 0, -.131, 1.524, .82, .029, .063);

@@ -18,6 +18,7 @@ function arch(parent: THREE.Group, color: string, x: number, y: number, z: numbe
   const geometry = new THREE.TorusGeometry(radius, tube, 6, 20, angle);
   const rim = new THREE.Mesh(geometry, material(color));
   rim.position.set(x, y, z);
+  rim.castShadow = true;
   parent.add(rim);
   return rim;
 }
@@ -43,6 +44,7 @@ const leafShape = new THREE.IcosahedronGeometry(1, 0);
 function leaf(parent: THREE.Group, x: number, y: number, z: number, length: number, angle: number, color: string) {
   const blade = new THREE.Mesh(leafShape, material(color));
   blade.position.set(x, y, z);
+  blade.castShadow = true;
   blade.scale.set(length * .52, length, length * .24);
   blade.rotation.z = angle;
   parent.add(blade);

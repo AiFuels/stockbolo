@@ -9,6 +9,7 @@ const bud = new THREE.IcosahedronGeometry(1, 0);
 
 function petal(parent: THREE.Group, color: string, x: number, y: number, z: number, size: number) {
   const shape = new THREE.Mesh(bud, material(color));
+  shape.castShadow = true;
   shape.position.set(x, y, z);
   shape.scale.set(size, size, size);
   parent.add(shape);

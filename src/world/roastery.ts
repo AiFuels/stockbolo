@@ -56,7 +56,7 @@ function portal(parent: T.Group) {
   const aperture = new T.Path();
   aperture.absarc(0, 0, 1.54, 0, tau, true);
   arch.holes.push(aperture);
-  frame.add(new T.Mesh(new T.ExtrudeGeometry(arch, { depth: .42, bevelEnabled: false, curveSegments: 30 }), material(stone)));
+  frame.add(Object.assign(new T.Mesh(new T.ExtrudeGeometry(arch, { depth: .42, bevelEnabled: false, curveSegments: 30 }), material(stone)), { castShadow: true }));
   for (const x of [-1.91, 1.91]) {
     for (let y = -2.25; y < 1.9; y += .87) {
       cyl(frame, mortar, x, y, .42, .046, .046, .012, 10).rotation.x = Math.PI / 2;
@@ -64,6 +64,7 @@ function portal(parent: T.Group) {
   }
   const collar = new T.Mesh(new T.TorusGeometry(1.518, .055, 8, 56), material(steel));
   collar.position.z = .405;
+  collar.castShadow = true;
   frame.add(collar);
 
   // The two blue cast-metal halves of a coffee seed are suspended in the opening.
@@ -78,11 +79,13 @@ function portal(parent: T.Group) {
     const seed = new T.Mesh(new T.ExtrudeGeometry(half, {
       depth: .14, bevelEnabled: true, bevelSegments: 2, bevelThickness: .023, bevelSize: .015, curveSegments: 18,
     }), material(cobalt));
+    seed.castShadow = true;
     seed.rotation.z = .66 + (sign > 0 ? Math.PI : 0);
     emblem.add(seed);
   }
   const rim = new T.Mesh(new T.TorusGeometry(1.455, .025, 6, 56), material(bulb));
   rim.position.z = .36;
+  rim.castShadow = true;
   frame.add(rim);
 }
 
@@ -147,6 +150,7 @@ function cup(parent: T.Group, x: number, y: number, z: number, color = porcelain
   for (const sign of [-1, 1]) ball(mug, '#f6d6a9', sign * .025, .226, 0, .037, .006, .059).rotation.y = sign * .46;
   const handle = new T.Mesh(new T.TorusGeometry(.053, .016, 5, 12), material(color));
   handle.position.set(.13, .144, 0);
+  handle.castShadow = true;
   mug.add(handle);
   return mug;
 }

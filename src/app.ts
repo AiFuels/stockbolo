@@ -186,11 +186,12 @@ function mountScene() {
     syncScene(false, true);
     game.start();
     cam.hidden = false;
-    // Fade the 3D in over the still picture once the first frame is drawn.
-    requestAnimationFrame(() => requestAnimationFrame(() => {
+    // Fade the 3D in over the still picture once the venue is built, compiled and drawn.
+    game.ready.then(() => requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (!game) return;
       document.body.classList.add('live3d');
       performance.mark('cafe-3d');
-    }));
+    })));
   }).catch((error) => { console.error(error); fallback('This device can’t show the 3D café'); });
 }
 
@@ -202,7 +203,7 @@ function syncScene(receipt = false, force = false) {
   const items = s.items.map((i) => ({ id: i.id, name: i.name.split(' (')[0], stock: i.qty, unit: i.unit, reorder: i.reorder }));
   const incoming = s.orders.filter((o) => o.status === 'placed').length;
   const station = SCENE_STATION[tab] || 'overview';
-  const key = JSON.stringify([items.map((i) => i.stock), incoming, station, showItem]);
+  const key = JSON.stringify([items, incoming, station, showItem]);
   if (!force && !receipt && key === sceneKey) return;
   sceneKey = key;
   game.sync(items, incoming, station, receipt, showItem);
