@@ -459,3 +459,4 @@
 .floor.flat #restaurant { display: none; }
 .floor.flat .floor-status { bottom: 122px; max-width: min(92vw, 520px); width: auto; pointer-events: auto; }
 .floor-status .link { background: none; border: 0; color: #ffd27a; font: inherit; text-decoration: underline; cursor: pointer; padding: 0 0 0 4px; }
+.floor.flat #venue { display: none; }
