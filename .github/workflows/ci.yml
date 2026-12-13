@@ -28,6 +28,8 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run lint
+      # The server tests boot server/server.mjs, which serves the bundled api/ from server/api (not in git).
+      - run: npm run build:api
       - run: npm test
       # build runs typecheck again first; vite build + the api bundle are what this step adds.
       - run: npm run build
