@@ -141,11 +141,12 @@ export const tools = {
       const cost = covered.reduce((a, i) => a + s.prices[i.id] * Math.max(0, i.par - i.qty), 0);
       return { s, covered, cost };
     });
-    const minCost = Math.min(...rows.filter((r) => r.covered.length === its.length && r.cost > 0).map((r) => r.cost), Infinity);
+    const best = (id: string) => Math.min(...state.suppliers.filter((x) => x.prices[id] != null).map((x) => x.prices[id]));
     const out = rows.map(({ s, covered, cost }) => {
       const rate = onTimeRate(s);
       const coverage = its.length ? covered.length / its.length : 0;
-      const priceScore = cost > 0 && isFinite(minCost) ? minCost / cost : 0;
+      // price score: how close this supplier is to the cheapest rate, averaged over the items it stocks (1 = cheapest everywhere)
+      const priceScore = covered.length ? covered.reduce((a, i) => a + best(i.id) / s.prices[i.id], 0) / covered.length : 0;
       const score = Math.round((0.6 * rate + 0.4 * priceScore) * coverage * 100);
       return {
         supplier: s.id, name: s.name, covers_all: covered.length === its.length,
