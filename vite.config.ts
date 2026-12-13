@@ -5,8 +5,8 @@ export default defineConfig({
   plugins: [{
     name: 'local-api',
     configureServer(server) {
-      server.middlewares.use('/api/token', async (req, res) => {
-        const mod = await server.ssrLoadModule('/api/token.ts');
+      for (const name of ['token', 'usage']) server.middlewares.use(`/api/${name}`, async (req, res) => {
+        const mod = await server.ssrLoadModule(`/api/${name}.ts`);
         await mod.default(req, res);
       });
     },

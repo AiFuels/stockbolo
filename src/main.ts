@@ -20,7 +20,7 @@ function say(who: 'cook' | 'agent', text: string) {
   if (!cur || cur.who !== who) {
     const el = document.createElement('div');
     el.className = `msg ${who}`;
-    el.innerHTML = `<span class="who">${who === 'cook' ? 'Cook' : 'Stocked'}</span><p></p>`;
+    el.innerHTML = `<span class="who">${who === 'cook' ? 'Cook' : 'StockBolo'}</span><p></p>`;
     tEl.appendChild(el);
     cur = { who, el };
   }
@@ -62,7 +62,7 @@ const agent = new Agent({
     speaker?.play(b);
   },
   interrupted: () => { speaker?.stop(); if (mode === 'auto') sysNote('↯ interrupted', 'cut'); },
-  turnDone: () => { cur = null; if (mode === 'auto') waitingFirstAudio = true; },
+  turnDone: () => { cur = null; if (mode === 'auto') waitingFirstAudio = true; setTimeout(refreshCredits, 1500); },
   toolEvent: (name, args, result) => {
     if (name === 'draft_purchase_order' && result?.ok) switchTab('orders');
     if (name === 'place_order' && result?.ok) switchTab('orders');
@@ -81,11 +81,11 @@ type PttState = 'idle' | 'connecting' | 'ready' | 'talking' | 'auto' | 'muted';
 function setPtt(st: 'idle' | 'connecting' | 'ready' | 'talking') {
   const s2: PttState = st === 'ready' && mode === 'auto' ? (muted ? 'muted' : 'auto') : st;
   ptt.dataset.state = s2;
-  pttLabel.textContent = { idle: 'Start shift', connecting: 'Connecting…', ready: 'Hold to talk', talking: 'Listening…', auto: 'Listening', muted: 'Muted' }[s2];
-  hint.textContent = { idle: 'Tap to start the shift', connecting: 'Opening Gemini Live…', ready: 'Hold to talk · release to send', talking: 'Release when done', auto: 'Always on · just talk · tap to mute', muted: 'Muted · tap to listen again' }[s2];
+  pttLabel.textContent = { idle: 'Tap to start', connecting: 'Connecting…', ready: 'Hold to talk', talking: 'Listening…', auto: 'Listening', muted: 'Muted' }[s2];
+  hint.textContent = { idle: 'Tap the mascot to start', connecting: 'Opening Gemini Live…', ready: 'Hold the mascot to talk', talking: 'Release when done', auto: 'Always on · just talk', muted: 'Muted · tap the mascot' }[s2];
   document.querySelector('.keyhint')!.innerHTML = mode === 'auto'
-    ? 'Hands-free: always listening. Gemini ignores clatter and waits for clear speech.'
-    : 'Hold the button, or hold <kbd>Space</kbd>. Speak in Hindi, Marathi or Hinglish.';
+    ? 'Always listening. Tap the mascot to mute.'
+    : 'Hold the mascot or <kbd>Space</kbd> and speak.';
 }
 function applyMode() {
   document.querySelectorAll('#modeSwitch button').forEach((b) => b.classList.toggle('on', (b as HTMLElement).dataset.mode === mode));
@@ -155,7 +155,7 @@ function draw() {
   const r = cv.getBoundingClientRect(); const dpr = devicePixelRatio || 1;
   if (cv.width !== r.width * dpr) { cv.width = r.width * dpr; cv.height = r.height * dpr; }
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, r.width, r.height);
-  const cx = r.width / 2, cy = r.height / 2, base = Math.min(cx, cy) * 0.62;
+  const cx = r.width / 2, cy = r.height / 2, base = Math.min(cx, cy) * 0.76;
   const micOn = (talking || (mode === 'auto' && mic.live && !speaker?.speaking)) && !!mic.analyser;
   const src = micOn && mic.analyser ? (mic.analyser.getByteTimeDomainData(micBuf), micBuf) : speaker?.speaking ? (speaker.analyser.getByteTimeDomainData(spkBuf), spkBuf) : null;
   const color = micOn ? '224,138,0' : '18,160,102';
@@ -166,12 +166,17 @@ function draw() {
     if (src) { const seg = Math.floor(src.length / n); for (let k = 0; k < seg; k++) v = Math.max(v, Math.abs(src[i * seg + k] - 128) / 128); }
     smooth[i] = smooth[i] * 0.72 + Math.min(1, v * 2.6) * 0.28;
     const a = (i / n) * Math.PI * 2 - Math.PI / 2;
-    const len = 4 + smooth[i] * base * 0.55 + (agent.connected ? 2 + Math.sin(performance.now() / 600 + i / 3) * 1.5 : 0);
+    const len = 2 + smooth[i] * base * 0.28 + (agent.connected ? 2 + Math.sin(performance.now() / 600 + i / 3) * 1.5 : 0);
     g.strokeStyle = `rgba(${color},${0.25 + smooth[i] * 0.75})`; g.lineWidth = 3; g.lineCap = 'round';
     g.beginPath(); g.moveTo(cx + Math.cos(a) * base, cy + Math.sin(a) * base); g.lineTo(cx + Math.cos(a) * (base + len), cy + Math.sin(a) * (base + len)); g.stroke();
   }
+  // mascot mouth follows the agent's voice
+  let lv = 0; if (speaker?.speaking) { speaker.analyser.getByteTimeDomainData(spkBuf); for (let k = 0; k < spkBuf.length; k += 4) lv = Math.max(lv, Math.abs(spkBuf[k] - 128) / 128); }
+  mouthLv = mouthLv * 0.6 + Math.min(1, lv * 3) * 0.4;
+  mouthEl.setAttribute('ry', String(3 + mouthLv * 9)); mouthEl.setAttribute('rx', String(8 + mouthLv * 2));
   requestAnimationFrame(draw);
 }
+const mouthEl = document.getElementById('mouth')!; let mouthLv = 0;
 requestAnimationFrame(draw);
 
 // ---------------- rendering ----------------
@@ -182,7 +187,7 @@ const PACKS: Record<string, [number, string]> = {
   cream: [1, '1 L pack'], atta: [10, '10 kg bag'], maida: [5, '5 kg bag'], chawal: [10, '10 kg bag'], tamatar: [5, '5 kg crate'],
   pyaaz: [5, '5 kg sack'], aloo: [5, '5 kg sack'], adrak: [0.5, '½ kg bag'], mirchi: [0.5, '½ kg bag'], tel: [5, '5 L tin'], cheeni: [5, '5 kg bag'],
 };
-let stockView: 'list' | 'cards' = (localStorage.getItem('bhandar-view') as any) || 'list';
+let stockView: 'list' | 'cards' = (localStorage.getItem('bhandar-view') as any) || 'cards';
 function applyView() {
   document.querySelectorAll('#viewSwitch button').forEach((b) => b.classList.toggle('on', (b as HTMLElement).dataset.view === stockView));
   $('stockList').style.display = stockView === 'list' ? '' : 'none';
@@ -267,7 +272,7 @@ function renderOrders(s: State) {
   const pending = s.orders.filter((o) => o.status === 'pending').length;
   $('pendingCount').textContent = pending ? String(pending) : '';
   const el = $('tab-orders');
-  if (!s.orders.length) { el.innerHTML = `<div class="blank"><div class="ic">✓</div><b>No orders yet</b><p>When stock runs low, Stocked drafts an order here. Nothing goes to a supplier until you approve.</p></div>`; return; }
+  if (!s.orders.length) { el.innerHTML = `<div class="blank"><div class="ic">✓</div><b>No orders yet</b><p>When stock runs low, StockBolo drafts an order here. Nothing goes to a supplier until you approve.</p></div>`; return; }
   el.querySelector('.blank')?.remove();
   const html = s.orders.map((o) => {
     const sup = s.suppliers.find((x) => x.id === o.supplier)!;
@@ -450,6 +455,22 @@ $('asks').addEventListener('click', (e) => {
   releasedAt = performance.now(); waitingFirstAudio = true;
   agent.note(b.textContent!);
 });
+
+// Credits left out of the $100 Google Cloud credit (metered by the proxy from Gemini's token counts).
+async function refreshCredits() {
+  try {
+    const u = await (await fetch('/api/usage')).json();
+    if (u.spent == null) return;
+    const left = Math.max(0, u.budget - u.spent);
+    const el = $('credits');
+    el.querySelector('b')!.textContent = '$' + (left >= 99.995 ? left.toFixed(0) : left.toFixed(2));
+    el.querySelector('small')!.textContent = `of $${u.budget}`;
+    (el.querySelector('.c-bar i') as HTMLElement).style.width = (left / u.budget) * 100 + '%';
+    el.title = `About $${u.spent.toFixed(4)} used over ${u.turns} turns (${u.tokens.toLocaleString('en-IN')} tokens), estimated at list prices`;
+    el.classList.toggle('low', left / u.budget < 0.2);
+  } catch {}
+}
+refreshCredits(); setInterval(refreshCredits, 20000);
 
 applyMode();
 applyView();

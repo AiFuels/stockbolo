@@ -3,18 +3,18 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Stocked — Just say it. We’ll stock it.</title>
+  <title>StockBolo — Just say it. We’ll stock it.</title>
   <meta name="description" content="Count kitchen stock by voice in Hindi, Marathi or Hinglish with Gemini Live. Low-stock alerts, supplier picks on price and punctuality, owner approval, orders on WhatsApp." />
   <meta property="og:type" content="website" />
-  <meta property="og:url" content="https://stocked-kitchen.vercel.app/" />
-  <meta property="og:title" content="Stocked — Just say it. We’ll stock it." />
+  <meta property="og:url" content="https://stockbolo.vercel.app/" />
+  <meta property="og:title" content="StockBolo — Just say it. We’ll stock it." />
   <meta property="og:description" content="Count kitchen stock by voice in Hindi, Marathi or Hinglish with Gemini Live. Low-stock alerts, supplier picks on price and punctuality, owner approval, orders on WhatsApp." />
-  <meta property="og:image" content="https://stocked-kitchen.vercel.app/og.jpg" />
+  <meta property="og:image" content="https://stockbolo.vercel.app/og.jpg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="Stocked: voice stock counting and supplier ordering for café kitchens" />
+  <meta property="og:image:alt" content="StockBolo: voice stock counting and supplier ordering for café kitchens" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:image" content="https://stocked-kitchen.vercel.app/og.jpg" />
+  <meta name="twitter:image" content="https://stockbolo.vercel.app/og.jpg" />
   <meta name="theme-color" content="#f6f1e8" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='9' fill='%23FFB23F'/><path d='M7 14h18l-2 10a3 3 0 0 1-3 2.5h-8A3 3 0 0 1 9 24z' fill='%23140F08'/><rect x='12' y='8' width='8' height='4' rx='2' fill='%23140F08'/></svg>" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -28,12 +28,12 @@
       <div class="brand">
         <div class="mark"><svg viewBox="0 0 32 32"><path d="M6 13h20l-2.2 10.6A3.5 3.5 0 0 1 20.4 26.5h-8.8a3.5 3.5 0 0 1-3.4-2.9z"/><rect x="12" y="7" width="8" height="4" rx="2"/></svg></div>
         <div>
-          <div class="name">Stocked</div>
+          <div class="name">StockBolo</div>
           <div class="sub">Just say it. We’ll stock it. · Kesar Café</div>
         </div>
       </div>
       <div class="top-right">
-        <div class="pill" id="status"><i></i><span>Offline</span></div>
+        <div class="pill credits" id="credits" title="Google Cloud credit left, estimated from Gemini token counts at list prices"><span class="c-lbl">Credits</span><span class="c-bar"><i></i></span><b>$100</b><small>of $100</small></div>
         <div class="pill latency" id="latency" title="Time from releasing the talk button to the first word of the reply"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg><span>— ms</span></div>
         <button class="toggle" id="noise" aria-pressed="false"><span class="sw"></span><span>Kitchen noise</span></button>
         <button class="ghost" id="reset" title="Reset the demo kitchen">Reset</button>
@@ -41,52 +41,70 @@
     </header>
 
     <main class="grid">
-      <section class="panel voice">
-        <div class="panel-h"><h2>Counter</h2><div class="seg" id="modeSwitch"><button data-mode="ptt" class="on">Hold to talk</button><button data-mode="auto">Always on</button></div></div>
-        <div class="hint center" id="hint">Tap to start the shift</div>
-        <div class="ptt-wrap">
-          <canvas id="wave"></canvas>
-          <button class="ptt" id="ptt" aria-label="Hold to talk">
-            <svg viewBox="0 0 24 24" class="mic"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3" fill="none" stroke-width="2" stroke-linecap="round"/></svg>
-            <span class="ptt-label" id="pttLabel">Start shift</span>
-          </button>
-        </div>
-        <div class="keyhint">Hold the button, or hold <kbd>Space</kbd>. Speak in Hindi, Marathi or Hinglish.</div>
-        <div class="asks" id="asks"></div>
-        <div class="transcript" id="transcript">
-          <div class="empty">
-            <p>Try saying</p>
-            <q>“Paneer 2 kilo bacha, doodh khatam, tamatar 5 kilo”</q>
-            <q>“Nahi, paneer 3 kilo”</q>
-            <q>“Haan, Sharma ko bhej do”</q>
-          </div>
-        </div>
-      </section>
-
       <section class="panel stock">
-        <div class="panel-h"><h2>Stock</h2><div class="sh-right"><span class="hint" id="stockMeta"></span><div class="seg" id="viewSwitch"><button data-view="list" class="on">List</button><button data-view="cards">Cards</button></div></div></div>
+        <div class="panel-h"><h2>Stock</h2><div class="sh-right"><span class="hint" id="stockMeta"></span><div class="seg" id="viewSwitch"><button data-view="list">List</button><button data-view="cards" class="on">Cards</button></div></div></div>
         <div class="stock-list" id="stockList"></div>
         <div class="stock-cards" id="stockCards"></div>
         <div class="ticker" id="ticker"></div>
       </section>
 
-      <section class="panel side">
-        <nav class="tabs" id="tabs">
-          <button data-tab="orders" class="on">Approvals <b id="pendingCount"></b></button>
-          <button data-tab="suppliers">Suppliers</button>
-          <button data-tab="tools">Tools</button>
-          <button data-tab="log">Log</button>
-        </nav>
-        <div class="tab orders on" id="tab-orders"></div>
-        <div class="tab suppliers" id="tab-suppliers">
-          <div class="map" id="map"></div>
-          <div class="scorecard" id="scorecard"></div>
-          <div class="sup-list" id="supList"></div>
-        </div>
-        <div class="tab tools" id="tab-tools"></div>
-        <div class="tab log" id="tab-log"></div>
-      </section>
+      <div class="right">
+        <section class="panel chat">
+          <div class="panel-h"><h2>Conversation</h2><span class="hint" id="hint">Tap the mascot to start</span></div>
+          <div class="transcript" id="transcript">
+            <div class="empty">
+              <p>Try saying</p>
+              <q>“Paneer 2 kilo bacha, doodh khatam, tamatar 5 kilo”</q>
+              <q>“Nahi, paneer 3 kilo”</q>
+              <q>“Haan, Sharma ko bhej do”</q>
+            </div>
+          </div>
+          <div class="asks" id="asks"></div>
+        </section>
+
+        <section class="panel side">
+          <nav class="tabs" id="tabs">
+            <button data-tab="orders" class="on">Approvals <b id="pendingCount"></b></button>
+            <button data-tab="suppliers">Suppliers</button>
+            <button data-tab="tools">Tools</button>
+            <button data-tab="log">Log</button>
+          </nav>
+          <div class="tab orders on" id="tab-orders"></div>
+          <div class="tab suppliers" id="tab-suppliers">
+            <div class="map" id="map"></div>
+            <div class="scorecard" id="scorecard"></div>
+            <div class="sup-list" id="supList"></div>
+          </div>
+          <div class="tab tools" id="tab-tools"></div>
+          <div class="tab log" id="tab-log"></div>
+        </section>
+      </div>
     </main>
+
+    <!-- Floating voice toolbar: the mascot is the talk button -->
+    <div class="dock" id="dock">
+      <div class="dock-info">
+        <div class="dock-row"><div class="pill" id="status"><i></i><span>Offline</span></div><div class="seg" id="modeSwitch"><button data-mode="ptt" class="on">Hold</button><button data-mode="auto">Always on</button></div></div>
+        <div class="keyhint">Hold the mascot or <kbd>Space</kbd> and speak.</div>
+      </div>
+      <div class="ptt-wrap">
+        <canvas id="wave"></canvas>
+        <button class="ptt" id="ptt" aria-label="Talk to StockBolo">
+          <svg class="mascot" viewBox="0 0 120 120" aria-hidden="true">
+            <ellipse class="m-shadow" cx="60" cy="108" rx="30" ry="5"/>
+            <rect class="m-lid" x="40" y="14" width="40" height="12" rx="6"/>
+            <rect class="m-knob" x="54" y="7" width="12" height="9" rx="4.5"/>
+            <path class="m-body" d="M18 32h84l-7.5 58a14 14 0 0 1-13.9 12.2H39.4A14 14 0 0 1 25.5 90z"/>
+            <path class="m-band" d="M20.6 44h78.8"/>
+            <g class="m-eyes"><ellipse class="m-eye" cx="45" cy="62" rx="6" ry="7.5"/><ellipse class="m-eye" cx="75" cy="62" rx="6" ry="7.5"/>
+              <circle class="m-glint" cx="47" cy="59" r="2"/><circle class="m-glint" cx="77" cy="59" r="2"/></g>
+            <ellipse class="m-cheek" cx="34" cy="74" rx="6" ry="3.5"/><ellipse class="m-cheek" cx="86" cy="74" rx="6" ry="3.5"/>
+            <ellipse class="m-mouth" id="mouth" cx="60" cy="80" rx="8" ry="3"/>
+          </svg>
+          <span class="ptt-label" id="pttLabel">Start</span>
+        </button>
+      </div>
+    </div>
     <div class="toast" id="toast"></div>
   </div>
   <script type="module" src="/src/main.ts"></script>

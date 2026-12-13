@@ -3,7 +3,12 @@ main = "src/index.ts"
 compatibility_date = "2026-11-01"
 workers_dev = true
 
+[[kv_namespaces]]
+binding = "USAGE"
+id = "ea86067c75be4a419fd1273679de9f46"
+
 [vars]
+CREDIT_BUDGET = "100"
 GCP_PROJECT = "aifuels-labs"
 GCP_REGION = "us-central1"
 LIVE_MODEL = "gemini-live-2.5-flash-native-audio"

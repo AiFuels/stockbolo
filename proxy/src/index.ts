@@ -1,8 +1,25 @@
-// Stocked Live proxy: browser <-> this Worker <-> Vertex AI Gemini Live.
+// StockBolo Live proxy: browser <-> this Worker <-> Vertex AI Gemini Live.
 // Holds the Google service-account key, so no Google credential ever reaches the browser.
 // The browser must present a short-lived ticket signed by the Vercel /api/token endpoint.
 
-export interface Env { GCP_SA_KEY: string; TICKET_SECRET: string; GCP_PROJECT: string; GCP_REGION: string; LIVE_MODEL: string }
+export interface Env { GCP_SA_KEY: string; TICKET_SECRET: string; GCP_PROJECT: string; GCP_REGION: string; LIVE_MODEL: string; CREDIT_BUDGET: string; USAGE: KVNamespace }
+
+// Credit meter: Gemini Live reports token counts per turn (usageMetadata). We price them at list rates
+// (USD per 1M tokens) and keep a running total in KV, so the app can show how much of the credit is left.
+const PRICE = { in: { TEXT: 0.5, AUDIO: 3, IMAGE: 3, VIDEO: 3 }, out: { TEXT: 2, AUDIO: 12 } } as const;
+function costOf(u: any) {
+  let usd = 0;
+  for (const d of u?.promptTokensDetails || []) usd += (d.tokenCount || 0) * ((PRICE.in as any)[d.modality] ?? 0.5) / 1e6;
+  for (const d of u?.candidatesTokensDetails || u?.responseTokensDetails || []) usd += (d.tokenCount || 0) * ((PRICE.out as any)[d.modality] ?? 2) / 1e6;
+  if (!u?.promptTokensDetails && u?.promptTokenCount) usd += u.promptTokenCount * 0.5 / 1e6;
+  return usd;
+}
+async function addSpend(env: Env, usd: number, tokens: number) {
+  if (usd <= 0) return;
+  const cur: any = (await env.USAGE.get('meter', 'json')) || { usd: 0, tokens: 0, turns: 0, since: new Date().toISOString() };
+  cur.usd += usd; cur.tokens += tokens; cur.turns += 1; cur.updated = new Date().toISOString();
+  await env.USAGE.put('meter', JSON.stringify(cur));
+}
 
 let cached: { token: string; exp: number } | null = null;
 const enc = new TextEncoder();
@@ -43,9 +60,15 @@ async function validTicket(t: string | null, secret: string) {
 const safeCode = (c: number) => (c === 1000 || (c >= 3000 && c <= 4999) ? c : 1000);
 
 export default {
-  async fetch(req: Request, env: Env): Promise<Response> {
+  async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(req.url);
     if (url.pathname === '/health') return new Response('ok');
+    if (url.pathname === '/usage') {
+      const m: any = (await env.USAGE.get('meter', 'json')) || { usd: 0, tokens: 0, turns: 0 };
+      const budget = Number(env.CREDIT_BUDGET || 100);
+      return Response.json({ budget, spent: Math.round(m.usd * 10000) / 10000, left: Math.round((budget - m.usd) * 100) / 100, tokens: m.tokens, turns: m.turns, since: m.since, updated: m.updated },
+        { headers: { 'access-control-allow-origin': '*', 'cache-control': 'no-store' } });
+    }
     if (url.pathname !== '/live') return new Response('not found', { status: 404 });
     if (req.headers.get('upgrade') !== 'websocket') return new Response('expected websocket', { status: 426 });
     if (!(await validTicket(url.searchParams.get('t'), env.TICKET_SECRET))) return new Response('bad ticket', { status: 401 });
@@ -73,7 +96,13 @@ export default {
       }
       try { up.send(data); } catch {}
     });
-    up.addEventListener('message', (e) => { try { server.send(e.data); } catch {} });
+    up.addEventListener('message', (e) => {
+      try { server.send(e.data); } catch {}
+      const raw = typeof e.data === 'string' ? e.data : new TextDecoder().decode(e.data as ArrayBuffer);
+      if (raw.includes('"usageMetadata"')) {
+        try { const u = JSON.parse(raw).usageMetadata; ctx.waitUntil(addSpend(env, costOf(u), u.totalTokenCount || 0)); } catch {}
+      }
+    });
     server.addEventListener('close', (e) => { try { up.close(safeCode(e.code), e.reason); } catch {} });
     up.addEventListener('close', (e) => { try { server.close(safeCode(e.code), (e.reason || '').slice(0, 120)); } catch {} });
     up.addEventListener('error', () => { try { server.close(1011, 'upstream error'); } catch {} });

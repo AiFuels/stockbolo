@@ -1,8 +1,8 @@
-# Stocked — Just say it. We’ll stock it.
+# StockBolo — Just say it. We’ll stock it.
 
 Voice stock counts and supplier orders for café kitchens, in Hindi, Marathi and Hinglish, built on Gemini Live.
 
-**Live:** https://stocked-kitchen.vercel.app · Built for *Build with Gemini* (YourStory × Google Cloud × Hack2skill), PS 02: deskless, vernacular operations.
+**Live:** https://stockbolo.vercel.app · Built for *Build with Gemini* (YourStory × Google Cloud × Hack2skill), PS 02: deskless, vernacular operations.
 
 The cook holds one big button and says, in Hindi, Marathi or Hinglish, *"paneer 2 kilo bacha, doodh khatam, tamatar 5 kilo"*. Gemini Live reads it back, takes a mid-sentence correction (*"nahi, paneer 3 kilo"*), updates stock, flags what is low, and recommends a supplier on **price and punctuality**. The owner approves with one tap (or says *"haan, bhej do"*), and the order goes to the supplier as a WhatsApp message. When the delivery arrives, marking it on time or late updates that supplier's record, which decides the next recommendation.
 
@@ -14,7 +14,7 @@ Closing stock in a small Indian café kitchen is done on paper at the end of a 1
 
 - **Hands are busy and dirty.** Speaking a count is faster than typing it, and needs no literacy in English UI.
 - **Vernacular, code-mixed speech.** "Dedh kilo", "khatam", "kanda" (Marathi for onion) are understood directly by a native-audio model; no translation step.
-- **Kitchens are loud.** Always-on voice detection fires on every pan clatter and exhaust hood. Stocked turns automatic voice detection off and uses **push-to-talk**: the app marks the start and end of speech itself (`activityStart` / `activityEnd`), so noise never interrupts the agent, and pressing the button while it is speaking *is* the interruption.
+- **Kitchens are loud.** Always-on voice detection fires on every pan clatter and exhaust hood. StockBolo turns automatic voice detection off and uses **push-to-talk**: the app marks the start and end of speech itself (`activityStart` / `activityEnd`), so noise never interrupts the agent, and pressing the button while it is speaking *is* the interruption.
 - **Read-back before every write.** Nothing is saved until the agent has read the numbers back and heard "haan". The `update_stock` tool refuses unless `read_back_confirmed` is true.
 - **Human approval gate.** `place_order` refuses any order the owner has not approved. Approval comes only from the manager panel or the owner's spoken yes, which is recorded word-for-word.
 - **No bot phone calls to suppliers.** Suppliers ignore robocalls; they answer WhatsApp. Orders are sent as a WhatsApp message (mocked in this prototype, previewed on screen).

@@ -23,7 +23,7 @@ export const declarations: any[] = [
   { name: 'list_orders', description: 'Recent purchase orders and their status.', parameters: { type: O, properties: {} } },
 ];
 
-export const SYSTEM = `You are "Stocked", the voice stock-and-ordering assistant in the busy kitchen of Kesar Café, Pune.
+export const SYSTEM = `You are "StockBolo", the voice stock-and-ordering assistant in the busy kitchen of Kesar Café, Pune.
 The cook talks to you with push-to-talk while working. They speak Hindi, Marathi, Hinglish or English. Reply in the same mix they use,, warm and brisk. 1–2 short sentences. No filler, no lists read aloud.
 
 COUNTING (closing stock):
