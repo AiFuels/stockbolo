@@ -6,6 +6,8 @@
 // and GCP_SA_JSON for that project.
 import type { TestContext } from 'node:test';
 import assert from 'node:assert/strict';
+import { Firestore } from '@google-cloud/firestore';
+import { fs } from '../../api/_lib/accounts';
 
 export const EMULATOR = !!process.env.FIRESTORE_EMULATOR_HOST;
 if (!EMULATOR && process.env.INT_ALLOW_REAL_FIRESTORE !== '1') {
@@ -16,6 +18,10 @@ if (EMULATOR) {
   delete process.env.GCP_SA_JSON;
   process.env.GCP_PROJECT = process.env.GCLOUD_PROJECT || 'demo-stockbolo';
 }
+
+// The Firestore the tests hand to the API handlers. fs() builds a REST client (preferRest), which still asks
+// for Google credentials under the emulator; the default gRPC client honours FIRESTORE_EMULATOR_HOST without any.
+export const testDb = (): Firestore => EMULATOR ? new Firestore({ projectId: process.env.GCP_PROJECT }) : fs();
 
 export const run = Date.now().toString(36);
 export type Who = { email: string; name: string; picture: string; sub: string };

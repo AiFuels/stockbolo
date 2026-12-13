@@ -6,13 +6,12 @@
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { check, exchange, run, status, who, type Who } from './harness';
+import { check, exchange, run, status, testDb, who, type Who } from './harness';
 import { handle } from '../../api/places';
-import { fs } from '../../api/_lib/accounts';
 
 const LIVE = process.env.PLACES_LIVE === '1';
 const O = who('owner'), M = who('manager'), S = who('staff'), X = who('outsider');
-const db = fs();
+const db = testDb();
 const orgId = `test-${run}`;
 const orgRef = db.collection('orgs').doc(orgId);
 

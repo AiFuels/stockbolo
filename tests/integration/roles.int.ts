@@ -2,12 +2,11 @@
 // Runs against the Firestore emulator: npm run test:int:emu   (see tests/integration/harness.ts)
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { check, exchange, run, status, who, type Who } from './harness';
+import { check, exchange, run, status, testDb, who, type Who } from './harness';
 import { handle } from '../../api/account';
-import { fs } from '../../api/_lib/accounts';
 
 const O = who('owner'), M = who('manager'), S = who('staff'), O2 = who('owner2'), X = who('outsider'), L = who('late');
-const db = fs();
+const db = testDb();
 const cafe = `Test Café ${run}`, otherCafe = `Other Café ${run}`;
 const orgIds: string[] = [];
 

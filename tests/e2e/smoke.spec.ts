@@ -5,10 +5,15 @@ import { test, expect, type Page } from '@playwright/test';
 
 const VENUES = ['courtyard', 'roastery', 'lounge', 'bazaar'] as const;
 
-// The app turns 3D off on software renderers (src/app.ts gpuTier). CI only has SwiftShader, so hide
-// the renderer name and the performance-caveat flag; otherwise the 3D path would never run here.
+// The app turns 3D off on software renderers (src/app.ts gpuTier) and gives up on it when frames are slow
+// (src/cafe.ts degrade). CI only has SwiftShader, which is both, so the 3D path would never run here. Hide the
+// renderer name and the performance-caveat flag, and give animation frames a steady 60 fps clock. The slow-device
+// fallback itself is not covered by this test.
 async function pretendGpu(page: Page) {
   await page.addInitScript(() => {
+    let clock = 0;
+    const raf = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (cb) => raf(() => cb((clock += 1000 / 60)));
     const UNMASKED_RENDERER = 0x9246;
     for (const proto of [WebGLRenderingContext.prototype, WebGL2RenderingContext.prototype]) {
       const get = proto.getParameter;
