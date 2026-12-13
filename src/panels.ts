@@ -1,6 +1,7 @@
 // The station books' contents that came from the voice screen: orders, suppliers (map + scorecard),
 // actions and activity. Each renders into its element if that book is open, and does nothing otherwise.
 import { getState, onTimeRate, lateThisMonth, fmt, distanceKm, CAFE_POS, avgMins, scorecards, WEIGHTS, findItem, isLow, type Item, type State, type Order } from './store';
+import { convo } from './convo';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { GMAPS_KEY, renderGoogleMap, onGoogleMapFail } from './gmap';
@@ -129,7 +130,12 @@ export function renderSuppliers(s: State) {
 let lastLogId = 0;
 export function renderLog(s: State) {
   if (!$('tab-log')) return;
-  $('tab-log').innerHTML = s.log.length ? s.log.map((l) => `<div class="le ${l.ok ? '' : 'err'} ${l.id > lastLogId ? 'new' : ''}"><time>${time(l.at)}</time><div><b class="le-n">${esc(actionName(l.tool))}</b>${l.by !== 'agent' ? `<em>${l.by}</em>` : ''}<p>${esc(l.summary)}</p></div></div>`).join('')
+  // Actions and the conversation, newest first.
+  const rows = [
+    ...s.log.map((l) => ({ at: l.at, html: `<div class="le ${l.ok ? '' : 'err'} ${l.id > lastLogId ? 'new' : ''}"><time>${time(l.at)}</time><div><b class="le-n">${esc(actionName(l.tool))}</b>${l.by !== 'agent' ? `<em>${l.by}</em>` : ''}<p>${esc(l.summary)}</p></div></div>` })),
+    ...convo.filter((c) => c.text.trim()).map((c) => ({ at: c.at, html: `<div class="le said ${c.who}"><time>${time(c.at)}</time><div><b class="le-n">${c.who === 'you' ? 'You said' : 'StockBolo said'}</b><p>${esc(c.text)}</p></div></div>` })),
+  ].sort((a, b) => b.at - a.at);
+  $('tab-log').innerHTML = rows.length ? rows.map((r) => r.html).join('')
     : `<div class="blank"><div class="ic">⌁</div><b>Nothing yet</b><p>Everything StockBolo does shows up here as it happens.</p></div>`;
   lastLogId = s.log[0]?.id || 0;
 }

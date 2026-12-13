@@ -139,6 +139,19 @@ export function log(tool: string, args: any, ok: boolean, summary: string, by: L
   state.log = state.log.slice(0, 200);
 }
 
+// The order a spoken approval or send means: the id if given, else the supplier's, else the only one waiting.
+function pickOrder(args: { po_id?: string; supplier?: string } | undefined, waiting: OrderStatus): { o: Order } | { error: string; choices?: string[] } {
+  if (args?.po_id) { const o = findOrder(args.po_id); return o ? { o } : { error: `No order ${args.po_id}` }; }
+  const sup = args?.supplier ? findSupplier(args.supplier) : undefined;
+  if (args?.supplier && !sup) return { error: `Unknown supplier ${args.supplier}` };
+  const mine = state.orders.filter((o) => !sup || o.supplier === sup.id);
+  const open = mine.filter((o) => o.status === waiting);
+  if (open.length === 1) return { o: open[0] };
+  if (open.length > 1) return { error: `Several ${waiting} orders: ask which one`, choices: open.map((o) => `${o.id} ${state.suppliers.find((s) => s.id === o.supplier)?.name}`) };
+  // Nothing waiting: the latest order for that supplier (already approved or sent is handled by the tool).
+  return mine[0] ? { o: mine[0] } : { error: `No ${waiting} order${sup ? ` for ${sup.name}` : ''}. Draft one first.` };
+}
+
 // ---------- tools (each one idempotent: repeating a call after an interruption changes nothing) ----------
 export const tools = {
   get_stock(args: { item?: string }) {
@@ -216,9 +229,10 @@ export const tools = {
     return { ok: true, po_id: o.id, supplier: s.name, total: fmt(o.total), lines: lines.map((l) => `${l.name} ${l.qty}${l.unit} @ ₹${l.rate}`), skipped, status: 'pending', next: 'Waiting for the owner to approve. Do not place it until approved.' };
   },
 
-  approve_order(args: { po_id: string; spoken_by_owner: string }, by: LogEntry['by'] = 'agent') {
-    const o = findOrder(args?.po_id);
-    if (!o) { log('approve_order', args, false, `No order ${args?.po_id}`, by); commit(); return { ok: false, error: 'No such order' }; }
+  approve_order(args: { po_id?: string; supplier?: string; spoken_by_owner: string }, by: LogEntry['by'] = 'agent') {
+    const pick = pickOrder(args, 'pending');
+    if ('error' in pick) { log('approve_order', args, false, pick.error, by); commit(); return { ok: false, ...pick }; }
+    const o = pick.o;
     if (o.status !== 'pending') { log('approve_order', args, true, `${o.id} already ${o.status}`, by); commit(); return { ok: true, po_id: o.id, status: o.status }; }
     o.status = 'approved'; o.approvedAt = Date.now(); o.approvedBy = by === 'manager' ? 'Owner (approval panel)' : `Owner by voice: "${args.spoken_by_owner || 'haan'}"`;
     log('approve_order', args, true, `${o.id} approved — ${o.approvedBy}`, by);
@@ -235,9 +249,10 @@ export const tools = {
     return { ok: true };
   },
 
-  place_order(args: { po_id: string }, by: LogEntry['by'] = 'agent') {
-    const o = findOrder(args?.po_id);
-    if (!o) { log('place_order', args, false, `No order ${args?.po_id}`, by); commit(); return { ok: false, error: 'No such order' }; }
+  place_order(args: { po_id?: string; supplier?: string }, by: LogEntry['by'] = 'agent') {
+    const pick = pickOrder(args, 'approved');
+    if ('error' in pick) { log('place_order', args, false, pick.error, by); commit(); return { ok: false, ...pick }; }
+    const o = pick.o;
     if (o.status === 'placed' || o.status === 'delivered') { log('place_order', args, true, `${o.id} was already sent — not sent twice`, by); commit(); return { ok: true, po_id: o.id, status: o.status, note: 'Already sent earlier; not sent again.' }; }
     if (o.status !== 'approved') {
       log('place_order', args, false, `BLOCKED ${o.id}: needs owner approval`, by); commit();

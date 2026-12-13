@@ -10,6 +10,7 @@ import { loadCloud, cloudActive, can as canCloud } from './cloud';
 import { voiceHooks, agent, noteToAgent } from './voice';
 import { mountNearby } from './nearby';
 import { venueSelects } from './dropdown';
+import { convoHooks } from './convo';
 
 performance.mark('app-start');
 
@@ -381,6 +382,13 @@ function render(receipt?: string) {
 }
 
 // Buttons inside the books.
+// The Activity book shows the conversation too; refresh it (at most twice a second) while it is open.
+let convoTimer = 0;
+convoHooks.changed = () => {
+  if (convoTimer || !document.getElementById('tab-log')) return;
+  convoTimer = window.setTimeout(() => { convoTimer = 0; panelsReady().then((p) => p.renderLog(getState())); }, 500);
+};
+
 function wire(root: HTMLElement) {
   const all = (sel: string) => root.querySelectorAll<HTMLElement>(sel);
   const add = root.querySelector<HTMLElement>('#add'); if (add) add.onclick = () => { editing = 'new'; render(); };

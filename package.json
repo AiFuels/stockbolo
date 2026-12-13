@@ -9,6 +9,7 @@
     "start": "node server/server.mjs",
     "preview": "vite preview",
     "test:roles": "esbuild tests/roles.test.ts --bundle --platform=node --format=esm --packages=external --outfile=tests/.roles.mjs && node tests/.roles.mjs",
+    "eval:agent": "node tests/agent-eval.mjs",
     "test:places": "esbuild tests/places.test.ts --bundle --platform=node --format=esm --packages=external --outfile=tests/.places.mjs && node tests/.places.mjs"
   },
   "keywords": [],
@@ -26,6 +27,7 @@
   "devDependencies": {
     "@types/three": "^0.180.0",
     "@vercel/node": "^40.0.0",
+    "playwright-core": "^1.66.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.2"
   }
