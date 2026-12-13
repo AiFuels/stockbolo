@@ -2,55 +2,159 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>StockBolo — Posts</title>
-<meta name="description" content="Posts about StockBolo, the voice agent for café kitchens." />
-<meta property="og:title" content="StockBolo — Posts" />
+<title>StockBolo — Build journey</title>
+<meta name="description" content="How we built StockBolo, a Gemini Live voice agent for café kitchens: every iteration, what we changed in Gemini, and what we learned." />
+<meta property="og:title" content="StockBolo — Build journey" />
+<meta property="og:description" content="Every iteration of a Gemini Live voice agent for café kitchens, from the first idea to the live app." />
 <meta property="og:image" content="https://stockbolo.com/og-v5.jpg" />
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&display=swap" rel="stylesheet" />
 <style>
-  body { margin: 0; background: #f4f6f8; color: #111827; font: 15px/1.55 Inter, system-ui, sans-serif; }
-  header { display: flex; align-items: center; gap: 12px; padding: 18px 24px; }
-  header a { color: inherit; text-decoration: none; display: flex; align-items: center; gap: 12px; }
+  :root { --ink: #111827; --muted: #4b5563; --dim: #6b7280; --line: #e5e7eb; --bg: #f4f6f8; --saffron: #e08a00; --mint: #12a066; --chili: #e0412f; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 Inter, system-ui, sans-serif; }
+  a { color: inherit; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 24px; max-width: 1080px; margin: 0 auto; }
+  header a.brand { display: flex; align-items: center; gap: 12px; text-decoration: none; }
   .mark { width: 40px; height: 40px; border-radius: 12px; background: linear-gradient(145deg, #ffb23f, #ff8a1f); display: grid; place-items: center; }
   .mark svg { width: 22px; height: 22px; fill: #140f08; }
-  .name { font-weight: 800; font-size: 20px; } .sub { color: #4b5563; font-size: 13px; }
-  main { max-width: 760px; margin: 0 auto; padding: 8px 20px 48px; }
-  h1 { font-size: 32px; margin: 18px 0 4px; letter-spacing: -.01em; }
-  .lead { color: #4b5563; margin: 0 0 24px; }
-  article { background: #fff; border-radius: 20px; padding: 22px 24px; margin-bottom: 16px; box-shadow: 0 6px 20px -14px rgba(17,24,39,.35); }
-  .meta { display: flex; gap: 8px; align-items: center; color: #6b7280; font-size: 13px; margin-bottom: 8px; }
-  .tag { padding: 2px 10px; border-radius: 99px; background: #fff1dc; color: #8a4b00; font-weight: 600; font-size: 12px; }
-  article h2 { font-size: 20px; margin: 0 0 6px; }
-  article p { margin: 0 0 14px; color: #374151; }
-  .links { display: flex; gap: 8px; flex-wrap: wrap; }
-  .links a { padding: 8px 14px; border-radius: 99px; border: 1px solid rgba(17,24,39,.14); background: #fff; color: #111827; text-decoration: none; font-weight: 600; font-size: 14px; }
-  .links a.soon { color: #9ca3af; pointer-events: none; border-style: dashed; }
-  footer { text-align: center; color: #6b7280; font-size: 13px; padding: 12px 0 32px; }
-  footer a { color: #8a4b00; }
+  .name { font-weight: 800; font-size: 20px; } .sub { color: var(--muted); font-size: 13px; }
+  nav.top { display: flex; gap: 6px; flex-wrap: wrap; }
+  nav.top a { text-decoration: none; font-size: 14px; font-weight: 600; padding: 8px 14px; border-radius: 99px; background: #fff; border: 1px solid var(--line); }
+  main { max-width: 1080px; margin: 0 auto; padding: 8px 24px 64px; }
+  .hero { padding: 32px 0 8px; max-width: 760px; }
+  .hero h1 { font-size: clamp(32px, 5vw, 52px); line-height: 1.05; letter-spacing: -.03em; margin: 0 0 14px; }
+  .hero p { color: var(--muted); font-size: 18px; margin: 0; }
+  .nums { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid #d6dbe1; border-bottom: 1px solid #d6dbe1; margin: 36px 0 12px; }
+  .nums div { padding: 16px 0; } .nums div + div { padding-left: 20px; border-left: 1px solid var(--line); }
+  .nums b { display: block; font-size: 30px; letter-spacing: -.02em; } .nums span { color: var(--dim); font-size: 14px; }
+  h2 { font-size: 26px; letter-spacing: -.02em; margin: 56px 0 6px; }
+  .lead { color: var(--muted); margin: 0 0 22px; max-width: 720px; }
+  .step { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 28px; align-items: start; padding: 26px 0; border-top: 1px solid var(--line); }
+  .step .k { font-size: 13px; font-weight: 700; color: var(--saffron); }
+  .step h3 { font-size: 21px; letter-spacing: -.01em; margin: 4px 0 8px; line-height: 1.2; }
+  .step ul { margin: 0; padding-left: 18px; color: var(--muted); }
+  .step li { margin: 4px 0; }
+  .step figure { margin: 0; border-radius: 16px; overflow: hidden; border: 1px solid var(--line); background: #fff; box-shadow: 0 16px 32px -24px rgba(17,24,39,.4); }
+  .step figure img { display: block; width: 100%; height: auto; }
+  .step.noimg { grid-template-columns: 340px minmax(0, 1fr); }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 18px; }
+  .card b { display: block; font-size: 16px; margin-bottom: 4px; }
+  .card p { margin: 0; color: var(--muted); font-size: 14.5px; }
+  .card .was { display: block; color: var(--chili); font-size: 13px; font-weight: 600; margin-bottom: 2px; }
+  .card .now { display: block; color: var(--mint); font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+  .cut { display: grid; gap: 10px; }
+  .cut div { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 14px 18px; color: var(--muted); }
+  .cut div b { color: var(--ink); }
+  .posts { display: flex; gap: 8px; flex-wrap: wrap; }
+  .posts a { padding: 10px 16px; border-radius: 99px; border: 1px solid var(--line); background: #fff; text-decoration: none; font-weight: 600; font-size: 14px; }
+  .posts a.soon { color: #9ca3af; border-style: dashed; pointer-events: none; }
+  .posts a.p { background: var(--saffron); border-color: var(--saffron); color: #fff; }
+  footer { text-align: center; color: var(--dim); font-size: 13px; padding: 24px; }
+  @media (max-width: 820px) {
+    .step, .step.noimg { grid-template-columns: 1fr; gap: 14px; }
+    .nums { grid-template-columns: 1fr 1fr; } .nums div:nth-child(3) { padding-left: 0; border-left: 0; }
+    nav.top { display: none; }
+  }
 </style>
 </head>
 <body>
-<header><a href="/">
-  <div class="mark"><svg viewBox="0 0 32 32"><path d="M6 13h20l-2.2 10.6A3.5 3.5 0 0 1 20.4 26.5h-8.8a3.5 3.5 0 0 1-3.4-2.9z"/><rect x="12" y="7" width="8" height="4" rx="2"/></svg></div>
-  <div><div class="name">StockBolo</div><div class="sub">Just say it. We’ll stock it.</div></div>
-</a></header>
+<header>
+  <a class="brand" href="/">
+    <div class="mark"><svg viewBox="0 0 32 32"><path d="M6 13h20l-2.2 10.6A3.5 3.5 0 0 1 20.4 26.5h-8.8a3.5 3.5 0 0 1-3.4-2.9z"/><rect x="12" y="7" width="8" height="4" rx="2"/></svg></div>
+    <div><div class="name">StockBolo</div><div class="sub">Just say it. We’ll stock it.</div></div>
+  </a>
+  <nav class="top"><a href="#iterations">Iterations</a><a href="#gemini">Gemini</a><a href="#posts">Posts</a><a href="/">Try it</a></nav>
+</header>
 <main>
-  <h1>Posts</h1>
-  <p class="lead">What we share about StockBolo, wherever we post it.</p>
+  <section class="hero">
+    <h1>How we built StockBolo</h1>
+    <p>A voice agent that runs a café kitchen’s stock and supplier orders, built on Gemini Live for Build with Gemini by YourStory, Google Cloud and Hack2skill. This is every turn we took, from the first idea to the live app.</p>
+  </section>
 
-  <!-- To add a post: copy one <article>, fill in the text, and swap each "soon" link for the real post URL. -->
-  <article id="launch">
-    <div class="meta"><span class="tag">Launch</span><span>December 2026</span></div>
-    <h2>We built a kitchen agent that hears you over the tadka</h2>
-    <p>“Paneer 2 kilo bacha, doodh khatam, tamatar 5 kilo.” That’s all a cook has to say. StockBolo updates the stock, flags what’s low, picks the supplier who delivers on time and drafts the order. Nothing goes out until the owner says “haan, bhej do”. Built on Gemini Live for Build with Gemini by YourStory, Google Cloud and Hack2skill.</p>
-    <div class="links">
-      <a class="soon" href="#">LinkedIn (coming soon)</a>
-      <a class="soon" href="#">X (coming soon)</a>
-      <a class="soon" href="#">Instagram (coming soon)</a>
-      <a href="/demo">Watch the demo</a>
-    </div>
-  </article>
+  <div class="nums">
+    <div><b>32</b><span>ideas weighed</span></div>
+    <div><b>4</b><span>judging angles per idea</span></div>
+    <div><b>5</b><span>versions of the app</span></div>
+    <div><b>12</b><span>voice actions today</span></div>
+  </div>
+
+  <h2 id="iterations">The iterations</h2>
+  <p class="lead">Each version came from something that didn’t work in the one before.</p>
+
+  <div class="step noimg">
+    <div><div class="k">Step 0 · Choosing the problem</div><h3>From a café social app to a kitchen that runs by voice</h3></div>
+    <ul>
+      <li>Our first entry was a social app for meeting people over coffee. The organisers told us it wasn’t the deskless, vernacular, operational workflow this challenge is about.</li>
+      <li>We turned their feedback into a test: a frontline worker, a real business bottleneck, a loud room, the worker’s own language, and a human approval before money moves.</li>
+      <li>We wrote out 32 ideas, from repair technicians to linemen’s safety permits, and scored each against the official criteria from four angles: Gemini capability, product quality, business impact and innovation.</li>
+      <li>The café kitchen agent came out on top: closing stock is still counted on paper and orders go out by phone, from memory, in a room too loud to type in.</li>
+    </ul>
+  </div>
+
+  <div class="step">
+    <div><div class="k">Version 1 · Bhandar</div><h3>Prove the loop works</h3>
+      <ul><li>Dark kitchen-display look, push-to-talk.</li><li>Gemini Live on Vertex AI, speaking Hindi, Marathi and Hinglish.</li><li>The core loop end to end: count, read back, update stock, flag what’s low, pick a supplier, draft, approve, send, track delivery.</li></ul></div>
+    <figure><img src="/journey/v1-bhandar.jpg" alt="Version 1, Bhandar: dark kitchen screen with a hold-to-talk button" loading="lazy"></figure>
+  </div>
+
+  <div class="step">
+    <div><div class="k">Version 2 · Stocked</div><h3>Make it readable from across the kitchen</h3>
+      <ul><li>Light theme with a picture for every ingredient and fill-level packs, so stock reads at a glance.</li><li>Supplier scorecard and a distance map.</li><li>Always-on listening added next to push-to-talk.</li><li>A page showing every action the agent can take.</li></ul></div>
+    <figure><img src="/journey/v2-stocked.jpg" alt="Version 2, Stocked: light theme with ingredient cards" loading="lazy"></figure>
+  </div>
+
+  <div class="step">
+    <div><div class="k">Version 3 · StockBolo</div><h3>Give the voice a face</h3>
+      <ul><li>New name: StockBolo, “just say it”.</li><li>A mascot that shows when it’s listening, thinking or speaking.</li><li>Two columns: stock on the left, conversation and approvals on the right; works on a phone.</li></ul></div>
+    <figure><img src="/journey/v3-mascot.jpg" alt="Version 3, StockBolo with mascot and approval card" loading="lazy"></figure>
+  </div>
+
+  <div class="step">
+    <div><div class="k">Version 4 · Voice first</div><h3>Built for a real kitchen, not a quiet desk</h3>
+      <ul><li>Always on, no button to hold: hands are wet and busy.</li><li>Kitchen noise with background chatter built in, to test against.</li><li>Typing became a small optional box; voice is the main way in.</li><li>Suppliers on Google Maps; no emoji; no claims we can’t back.</li><li>Three more actions: log wastage, receive goods (flags short deliveries), daily summary.</li></ul></div>
+    <figure><img src="/journey/v4-now.jpg" alt="Version 4: order approved by voice with kitchen noise on" loading="lazy"></figure>
+  </div>
+
+  <div class="step">
+    <div><div class="k">Version 5 · For the owner</div><h3>An owner view behind Google sign-in</h3>
+      <ul><li>Continue with Google, data in Firestore.</li><li>Orders waiting for approval come first.</li><li>Inventory, orders and suppliers, using the same ingredient pictures as the kitchen screen.</li></ul></div>
+    <figure><img src="/journey/v5-owner.jpg" alt="Owner dashboard with waiting order, low stock cards and best suppliers" loading="lazy"></figure>
+  </div>
+
+  <h2 id="gemini">What we changed to make Gemini work in a kitchen</h2>
+  <p class="lead">Out of the box, a voice model in a loud room answers clatter, writes the wrong number and can repeat an action. Each fix below came from testing.</p>
+  <div class="cards">
+    <div class="card"><span class="was">Problem</span><b>Wrong numbers get saved</b><span class="now">Fix</span><p>It reads the counts back and only saves after “haan”. Corrections like “nahi, 3 kilo” change just that item.</p></div>
+    <div class="card"><span class="was">Problem</span><b>Interruptions retry actions</b><span class="now">Fix</span><p>Every action is safe to repeat: counts are absolute, a second draft isn’t created, an order is never sent twice.</p></div>
+    <div class="card"><span class="was">Problem</span><b>It made up supplier facts</b><span class="now">Fix</span><p>It must compare suppliers through a tool before naming one, and quote only what the tool returned.</p></div>
+    <div class="card"><span class="was">Problem</span><b>Money moved without a person</b><span class="now">Fix</span><p>Orders wait for the owner. Approval is recorded in the owner’s exact words; sending is refused without it.</p></div>
+    <div class="card"><span class="was">Problem</span><b>It answered the kitchen noise</b><span class="now">Fix</span><p>In always-on mode it ignores chatter and stray syllables, and its own voice is kept out of the mic.</p></div>
+    <div class="card"><span class="was">Problem</span><b>Kitchen words, not textbook words</b><span class="now">Fix</span><p>It understands “khatam”, “aadha”, “dedh”, “paav” and Hindi, Marathi or English names for every item.</p></div>
+  </div>
+
+  <h2>What we cut</h2>
+  <p class="lead">Some of our favourite ideas didn’t survive an honest check.</p>
+  <div class="cut">
+    <div><b>Diagnosing a machine by its sound.</b> A phone mic can’t tell a failing AC compressor from a healthy one.</div>
+    <div><b>A thirty-person roll-call.</b> Gemini Live can’t reliably separate many people answering at once.</div>
+    <div><b>Bots that phone suppliers for rates.</b> Suppliers hang up on them. StockBolo drafts the order; a person approves it.</div>
+  </div>
+
+  <h2>What’s next</h2>
+  <p class="lead">Put it in front of five café owners in Pune and measure time spent on ordering and how often stock runs out. Then send approved orders on WhatsApp Business and read suppliers’ replies.</p>
+
+  <h2 id="posts">Posts</h2>
+  <p class="lead">Where we share the build.</p>
+  <div class="posts">
+    <a class="soon" href="#">LinkedIn (coming soon)</a>
+    <a class="soon" href="#">X (coming soon)</a>
+    <a class="soon" href="#">Instagram (coming soon)</a>
+    <a class="p" href="/demo">Watch the demo</a>
+    <a href="/">Try StockBolo</a>
+    <a href="https://github.com/AiFuels/stockbolo">Code on GitHub</a>
+  </div>
 </main>
-<footer><a href="/">Try StockBolo</a> · <a href="/demo">Demo</a> · <a href="https://github.com/AiFuels/stockbolo">GitHub</a></footer>
+<footer>Built on Gemini Live, Vertex AI, Firestore, Google sign-in and Google Maps.</footer>
 </body>
 </html>
