@@ -176,8 +176,9 @@ The Live proxy gets its Vertex AI token from the Cloud Run metadata server, so l
 (a tagged preview revision is the way to try it, see `scripts/deploy-gcp.sh`).
 
 Checks: `npm run typecheck`, `npm test` (unit tests, no credentials), `npm run lint`, `npm run build`
-(type-checks first, so a type error fails the build and the image). `npm run test:int` runs the Firestore
-role tests and needs `GCP_SA_JSON`.
+(type-checks first, so a type error fails the build and the image). `npm run test:int:emu` runs the
+role and places tests against the Firestore emulator (needs Java 21, no credentials). `npm run test:e2e` is
+the Playwright smoke test of the built page.
 
 Code map: `src/live.ts` (Live session, tools, prompt) · `src/store.ts` (data, tools, approval gate) · `src/audio.ts` (mic, playback, noise) · `src/app.ts` (the one page: 3D café, stations, books, sign-in) · `src/voice.ts` (voice dock) · `src/panels.ts` (orders, suppliers, actions, activity) · `src/cloud.ts` (signed-in café: Firestore sync) · `api/` (accounts, admin, config, places; bundled into `server/api/`) · `server/server.mjs` (Cloud Run server and Live proxy).
 
