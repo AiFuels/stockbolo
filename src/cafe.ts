@@ -1,62 +1,233 @@
-import { esc } from './gauth';
+import * as T from 'three';
+import { batch, clearBatch, paint } from './world/batch';
+import { group, ball } from './world/kit';
+import { buildGarden } from './world/garden';
+import { buildHut } from './world/hut';
+import { buildInterior } from './world/interior';
+import { buildPantry, type Ingredient } from './world/pantry';
+import { buildAccents } from './world/accents';
+import { createStaff } from './world/staff';
+import { createCat } from './world/cat';
+import { viewCamera } from './world/camera';
+import { atmosphere } from './world/atmosphere';
+import { themes } from './world/themes';
 
-type Ingredient = { name: string; stock: number; reorder: number; unit: string };
+type SceneEvents = {
+  navigate: (action: string) => void;
+  announce: (message: string) => void;
+  lighting: (evening: boolean) => void;
+};
 
-// Twelve shelf bays, each with space for three jars. Larger catalogues share
-// bays in name order. Average fill ratios avoid adding kilos to litres.
-function pantry(items: Ingredient[]) {
-  const bays = Array.from({ length: 12 }, () => [] as Ingredient[]);
-  items.forEach((item, index) => bays[index % bays.length].push(item));
-  let fullness = 0;
-  const jars = bays.map((group, index) => {
-    if (!group.length) return '';
-    const fill = group.reduce((sum, item) => sum + (item.stock <= 0 ? 0 :
-      item.reorder > 0 ? Math.min(1, item.stock / (2 * item.reorder)) : 1), 0) / group.length;
-    fullness += fill;
-    const row = Math.floor(index / 3);
-    const title = group.map(item => esc(`${item.name}: ${item.stock} ${item.unit}`)).join(', ');
-    const contents = Array.from({ length: Math.ceil(fill * 3) }, (_, slot) => {
-      const x = 130 + (index % 3) * 74 + slot * 23;
-      const y = 309 + row * 47 - (x - 110) * .43;
-      return `<use href="#jar" x="${x}" y="${y}" fill="${['#e7ac42', '#ae4621', '#84903c'][index % 3]}"/>`;
-    }).join('');
-    return `<g class="bay"><title>${title}</title>${contents}</g>`;
-  }).join('');
-  return { jars, level: fullness / Math.max(1, Math.min(items.length, bays.length)) };
-}
+export function createCafe(canvas: HTMLCanvasElement, tooltip: HTMLElement, events: SceneEvents) {
+  const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.PCFSoftShadowMap;
+  const scene = new T.Scene();
+  scene.background = new T.Color('#ffdeaa');
+  scene.fog = new T.Fog('#ffdeaa', 43, 64);
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const world = group(scene);
+  const building = group(world);
+  const pantry = group(world);
+  const accents = group(world);
+  const garden = buildGarden(building);
+  buildHut(building);
+  const kitchen = buildInterior(building);
+  const people = createStaff(building);
+  const cat = createCat(building);
+  batch(building);
+  const shade = atmosphere(scene,building);
 
-// Paths are in the source artwork's pixel coordinates. Both plates share
-// the same camera, so props and people scale together at every viewport.
-export function cafe(items: Ingredient[], receiving: boolean, waiting: boolean) {
-  const { jars, level } = pantry(items);
-  return `<svg class="room ${receiving ? 'receiving' : ''}" viewBox="0 0 1672 941">
-    <defs>
-      <image id="props" href="/restaurant.webp" width="1672" height="941"/>
-      <linearGradient id="glass">
-        <stop stop-color="#371702" stop-opacity=".65"/><stop offset=".28" stop-color="#fffcd6" stop-opacity=".54"/>
-        <stop offset=".45" stop-color="#ffe1a0" stop-opacity=".05"/><stop offset="1" stop-color="#411800" stop-opacity=".65"/>
-      </linearGradient>
-      <g id="jar">
-        <ellipse rx="11" ry="4" fill="#421700" opacity=".55"/>
-        <rect x="-10" y="-29" width="20" height="29" rx="5" stroke="#6c3210"/>
-        <ellipse cy="-29" rx="10" ry="4" fill="#ffc963" stroke="#873e0a" stroke-width="2"/>
-        <rect x="-10" y="-30" width="20" height="30" rx="5" fill="url(#glass)"/>
-      </g>
-      <clipPath id="keeper"><path d="M741 468L757 433L751 425L775 394L801 383L791 360L799 340L815 331L832 335L842 352L840 375L834 385L855 393L879 422L875 435L907 464L899 478L873 475L850 446L849 469L780 467L778 446L762 477L743 480Z"/></clipPath>
-      <clipPath id="tempo"><path d="M1310 249L1341 242L1350 201L1392 183L1444 201L1448 237L1482 246L1534 263L1553 290L1567 299L1574 345L1582 363L1579 410L1566 418L1585 450L1570 474L1548 472L1526 457L1517 443L1454 422L1429 396L1406 394L1385 366L1354 352L1334 371L1314 359Z"/></clipPath>
-      <clipPath id="porter"><path d="M1246 436L1259 398L1244 362L1250 319L1262 311L1251 300L1251 282L1274 262L1297 264L1304 296L1291 309L1304 322L1325 313L1343 319L1355 365L1313 388L1297 380L1298 408L1310 429L1295 448L1278 446L1277 423L1268 445L1249 445Z"/></clipPath>
-      <clipPath id="crates"><path d="M1311 408L1360 379L1395 399L1410 429L1429 457L1410 484L1365 469L1350 470L1311 451Z"/></clipPath>
-      <clipPath id="sacks"><path d="M143 426L181 406L225 413L227 461L257 446L285 456L306 511L272 534L231 538L217 559L174 571L142 543Z"/></clipPath>
-      <clipPath id="produce"><path d="M304 370L336 349L366 351L405 321L459 310L465 411L479 491L431 513L373 482L315 452Z"/></clipPath>
-      <clipPath id="pots"><path d="M354 194L385 184L448 209L465 234L463 307L354 261Z"/></clipPath>
-    </defs>
-    <image href="/cafe.webp" width="1672" height="941" preserveAspectRatio="none"/>
-    ${jars}
-    ${level > 0 ? '<use href="#props" clip-path="url(#pots)"/>' : ''}
-    ${level >= .35 ? '<use href="#props" clip-path="url(#sacks)"/>' : ''}
-    ${level >= .6 ? '<use href="#props" clip-path="url(#produce)"/>' : ''}
-    <g class="keeper"><use href="#props" clip-path="url(#keeper)"/></g>
-    ${receiving ? '<g class="tempo"><use href="#props" clip-path="url(#tempo)"/></g>' : ''}
-    ${waiting || receiving ? '<g class="porter"><use href="#props" clip-path="url(#porter)"/></g><g class="crates"><use href="#props" clip-path="url(#crates)"/></g>' : ''}
-  </svg>`;
+  const ambient = new T.HemisphereLight('#fff4e3','#ffc28e',1.7);
+  const sun = new T.DirectionalLight('#ffecd0',2.1);
+  sun.position.set(-6,14,8);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048,2048);
+  Object.assign(sun.shadow.camera, { left:-13, right:13, top:13, bottom:-13, near:.1, far:42 });
+  sun.shadow.camera.updateProjectionMatrix();
+  sun.shadow.bias = -.00024;
+  sun.shadow.normalBias = .022;
+  scene.add(ambient,sun);
+  const lamps = [-5.6,.3,6.1].map(x => {
+    const light = new T.PointLight('#ffaf54', 5, 8, 1.7);
+    light.position.set(x, 2.8, -2.2);
+    scene.add(light);
+    return light;
+  });
+  const hearth = new T.PointLight('#ffb05b', 2, 6, 1.6);
+  hearth.position.set(.1, 3.3, 2.4);
+  scene.add(hearth);
+
+  let theme = '';
+  let evening = false;
+  let lit = true;
+  let elapsed = 0;
+  let stock: Ingredient[] | undefined;
+  function lighting() {
+    sun.color.set(evening ? '#b8c2ff' : '#ffecd0');
+    sun.intensity = evening ? .65 : 2.05;
+    ambient.color.set(evening ? '#acbcff' : '#fff6ed');
+    ambient.groundColor.set(evening ? '#a27c9b' : '#ffcca2');
+    ambient.intensity = evening ? 1.04 : 1.77;
+    for (const light of lamps) light.intensity = lit ? evening ? 14 : 4 : 0;
+    hearth.intensity = lit ? evening ? 13 : 2 : 0;
+    scene.fog!.color.set(evening ? '#454264' : '#ffdeaa');
+    paint(world, themes[theme].paint, lit);
+    events.lighting(evening);
+  }
+  function style(key: string) {
+    if (key === theme || !Object.hasOwn(themes, key)) return;
+    theme = key;
+    clearBatch(accents);
+    buildAccents(accents, key);
+    batch(accents);
+    lighting();
+  }
+  function timeOfDay() {
+    evening = !evening;
+    lit = true;
+    lighting();
+  }
+
+  const petals = Array.from({ length: 14 }, (_,i) => {
+    const bud = ball(scene, i%2 ? '#ffb324' : '#fc6385',0,0,0,.065,.025,.04);
+    bud.visible = false;
+    return bud;
+  });
+  let scattered = -10;
+  const burst = new T.Vector3();
+
+  // Pick the closest visible surface and resolve its owning gameplay group.
+  const ray = new T.Raycaster();
+  const mouse = new T.Vector2();
+  function pick(x: number, y: number) {
+    const rect = canvas.getBoundingClientRect();
+    mouse.set((x-rect.left)/rect.width*2-1, 1-(y-rect.top)/rect.height*2);
+    ray.setFromCamera(mouse, view.camera);
+    for (const hit of ray.intersectObject(world, true)) {
+      let target: T.Object3D | null = null;
+      let visible = true;
+      for (let node: T.Object3D | null = hit.object; node; node = node.parent) {
+        if (!node.visible) visible = false;
+        if (!target && node.userData.action) target = node;
+      }
+      if (visible && target) return { target, point: hit.point };
+    }
+  }
+
+  function select(x: number, y: number) {
+    const hit = pick(x,y);
+    if (!hit) return;
+    const action = hit.target.userData.action;
+    switch (action) {
+      case 'walk': cat.go(hit.point.x,hit.point.z); break;
+      case 'pet': cat.pet(); events.announce('Purr…'); break;
+      case 'lights': lit = !lit; lighting(); break;
+      case 'time': timeOfDay(); break;
+      case 'tea': kitchen.serve(elapsed); events.announce('Two cutting chais, ready!'); break;
+      case 'cook': kitchen.stir(elapsed); events.announce('Simmering on the stove'); break;
+      case 'bell':
+      case 'greet': people.greet(); events.announce('Namaste!'); break;
+      case 'garden':
+      case 'chick':
+        scattered = elapsed;
+        burst.copy(hit.point);
+        if (reduced.matches) events.announce(hit.target.userData.label);
+        break;
+      default: events.navigate(action);
+    }
+  }
+  const view = viewCamera(canvas, select);
+  let hovered: T.Object3D | undefined;
+  function highlight(target?: T.Object3D) {
+    if (target === hovered) return;
+    const glow = (node: T.Object3D, color: number) => {
+      if (node instanceof T.Mesh) node.material.emissive.setHex(color);
+    };
+    hovered?.traverse(node => glow(node, 0));
+    hovered = target;
+    if (target?.userData.action !== 'walk') target?.traverse(node => glow(node, 0x362106));
+    canvas.style.cursor = target ? 'pointer' : 'grab';
+    tooltip.hidden = !target;
+    tooltip.textContent = target?.userData.action === 'walk' ? 'Call the cat' : target?.userData.label;
+  }
+  let pointer: PointerEvent | null = null;
+  canvas.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') pointer = e; });
+  function clearHover() {
+    pointer = null;
+    highlight();
+  }
+  for (const event of ['pointerleave','pointerdown','pointerup','pointercancel','wheel','keydown']) {
+    canvas.addEventListener(event, clearHover);
+  }
+
+  const resize = new ResizeObserver(() => {
+    const { clientWidth: width, clientHeight: height } = canvas;
+    if (!width || !height) return;
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.7, Math.sqrt(3000000 / (width*height))));
+    renderer.setSize(width,height,false);
+    view.resize(width,height);
+  });
+  resize.observe(canvas);
+  for (const particle of building.getObjectsByProperty('name', 'steam')) {
+    if (particle instanceof T.Mesh) {
+      particle.material.transparent = true;
+      particle.material.opacity = .34;
+      particle.material.depthWrite = false;
+      particle.castShadow = false;
+    }
+  }
+  let last = 0;
+  let paused = false;
+  let pauseAt = Infinity;
+  function frame(now: number) {
+    if (document.hidden || paused && now > pauseAt) { last = now; return; }
+    if (now-last < 1000/60-1) return;
+    const dt = Math.min((now-last)/1000,.1);
+    last = now;
+    elapsed += dt;
+    view.update(dt, reduced.matches);
+    people.update(elapsed, reduced.matches);
+    kitchen.update(elapsed, reduced.matches);
+    garden(elapsed, reduced.matches);
+    cat.update(elapsed, reduced.matches);
+    shade(lit,evening);
+    const age = elapsed-scattered;
+    petals.forEach((petal,i) => {
+      petal.visible = age < 1.4 && !reduced.matches;
+      if (!petal.visible) return;
+      petal.position.copy(burst);
+      petal.position.x += Math.sin(i*2.4)*age;
+      petal.position.z += Math.cos(i*2.4)*age;
+      petal.position.y += age*(2.8+Math.sin(i)*.5-2*age);
+      petal.rotation.set(age*5,i,age*4);
+    });
+    if (pointer && !paused && !view.dragging()) {
+      const { clientX:x, clientY:y } = pointer;
+      highlight(pick(x,y)?.target);
+      tooltip.style.left = Math.max(8,Math.min(x+15,innerWidth-tooltip.offsetWidth-8))+'px';
+      tooltip.style.top = Math.max(8,y-48)+'px';
+      pointer = null;
+    }
+    renderer.render(scene,view.camera);
+  }
+  renderer.setAnimationLoop(frame);
+  return {
+    style, timeOfDay, ...view,
+    sync(items: Ingredient[], incoming: number, station: string, receipt: boolean) {
+      clearHover();
+      if (stock !== items) {
+        stock = items;
+        clearBatch(pantry);
+        buildPantry(pantry,items);
+        batch(pantry);
+        paint(pantry,themes[theme].paint,lit);
+      }
+      kitchen.setOrders(incoming);
+      view.focus(station,receipt);
+      paused = station !== 'overview';
+      pauseAt = performance.now()+620;
+      if (receipt) people.receive();
+    },
+  };
 }

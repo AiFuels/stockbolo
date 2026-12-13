@@ -16,9 +16,11 @@
     "@google/genai": "^3.9.0",
     "@types/leaflet": "^1.9.23",
     "google-auth-library": "^11.4.0",
-    "leaflet": "^1.9.4"
+    "leaflet": "^1.9.4",
+    "three": "^0.180.0"
   },
   "devDependencies": {
+    "@types/three": "^0.180.0",
     "@vercel/node": "^40.0.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.2"

@@ -1,5 +1,6 @@
 // Owner dashboard (/owner): inventory, suppliers and orders for the signed-in owner's café.
-import { cafe } from './cafe';
+import { themes } from './world/themes';
+import type { createCafe } from './cafe';
 import { signIn, signOut, api, esc, when, returning } from './gauth';
 
 const main = document.getElementById('main')!;
@@ -64,7 +65,9 @@ async function boot() {
   if (!me.org) return onboard(me.user.name);
   document.getElementById('subtitle')!.textContent = `${me.org.name}`;
   try {
-    await load();
+    D = await api('/api/account?op=data');
+    mountFloor(me.org.id);
+    render();
   } catch (error) {
     gate(`<p class="acc-err">${esc((error as Error).message)}</p><button class="btn" onclick="location.reload()">Try again</button>`);
     return;
@@ -127,7 +130,7 @@ function itemCard(i: any) {
   if (editing === i.id) return editCard(i);
   const low = isLow(i);
   const pct = Math.max(4, Math.min(100, Math.round((Number(i.stock) / Math.max(1, Number(i.reorder) * 2)) * 100)));
-  return `<div class="ic ${low ? 'low' : ''}">
+  return `<div id="item-${esc(i.id)}" class="ic ${low ? 'low' : ''}">
     <div class="ic-top"><div class="ic-pic">${itemIcon(i.name)}</div><div class="ic-nm"><b>${esc(i.name)}</b><small>${esc(supName(i.supplier))}</small></div></div>
     <div class="ic-q"><b>${esc(i.stock)}</b><span>${esc(i.unit)}</span>${low ? '<em>Reorder</em>' : ''}</div>
     <div class="ic-bar"><i style="width:${pct}%"></i></div>
@@ -157,6 +160,117 @@ function orderRow(o: any) {
   return `<div class="or"><div class="av">${initials(supName(o.supplier))}</div><div class="ic-nm"><b>${esc(supName(o.supplier))}</b><small>${lines(o)} · ${when(o.createdAt)}</small></div><div class="or-amt">${rs(o.total)}</div>${st}</div>`;
 }
 
+let game: ReturnType<typeof createCafe> | undefined;
+let showItem = '';
+let deliveriesFirst = false;
+let toastTimer = 0;
+
+function announce(text: string) {
+  const toast = document.getElementById('notice')!;
+  toast.textContent = text;
+  toast.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => toast.hidden = true, 3500);
+}
+
+function mountFloor(org: string) {
+  const icons: Record<string, string> = {
+    'Rotate left': 'M4 5v6h6 M4 11a8 8 0 1 1 1 6',
+    'Rotate right': 'M20 5v6h-6 M20 11a8 8 0 1 0-1 6',
+    'Zoom in': 'M5 12h14M12 5v14',
+    'Zoom out': 'M5 12h14',
+    'Reset view': 'M4 10V4h6M14 4h6v6M20 14v6h-6M10 20H4v-6M10 12h4M12 10v4',
+    'Evening': 'M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z',
+    'How to play': 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM9.5 9a2.5 2.5 0 1 1 4 2l-1.5 1.5v.5M12 16.5h.01',
+    'Themes': 'M12 3a9 9 0 1 0 0 18c4 0-1-6 4-6h2c5 0 4-12-6-12ZM7 12h.1M10 8h.1M15 8h.1M18 11h.1',
+  };
+  main.innerHTML = `<div class="floor">
+    <canvas id="restaurant" tabindex="0" aria-label="Explore the café. Arrow keys rotate, plus and minus zoom, Home resets the camera."></canvas>
+    <div id="tip" hidden></div><div id="notice" role="status" hidden></div>
+    <div class="camera" role="group" aria-label="View controls">${Object.entries(icons).map(([label,path]) =>
+      `<button title="${label}" aria-label="${label}"><svg viewBox="0 0 24 24"><path d="${path}"/></svg></button>`).join('')}
+    </div>
+    <div id="guide" hidden>
+      <b>Explore your café</b>
+      <p>Pick a jar to check stock, the register to review orders, or the driver to receive a delivery.</p>
+      <p>Tap the floor to call the cat. Try the bell, stove and lanterns, too.</p>
+      <p class="mouse-help">Drag to rotate. Shift-drag to move. Scroll to zoom.</p>
+      <p class="touch-help">Pinch to zoom. Pan with two fingers or swipe in portrait. Use the arrows to rotate.</p>
+    </div>
+    <div id="themes" hidden>${Object.entries(themes).map(([id,style]) =>
+      `<button data-theme="${id}"><span>${style.colors.map(c => `<i style="background:${c}"></i>`).join('')}</span>${style.name}</button>`).join('')}
+    </div>
+    <a href="#orders" class="spend"></a>
+    <nav class="stations" aria-label="Restaurant stations"></nav>
+    <div class="floor-status" role="status">Setting the tables…</div>
+  </div>`;
+  const status = main.querySelector<HTMLElement>('.floor-status')!;
+  const palette = document.getElementById('themes')!;
+  const button = (name: string) => main.querySelector<HTMLButtonElement>(`button[title="${name}"]`)!;
+  const key = 'stockbolo:theme:' + org;
+  const choose = (theme: string) => {
+    game?.style(theme);
+    palette.querySelectorAll<HTMLElement>('[data-theme]').forEach(b => b.setAttribute('aria-pressed',String(b.dataset.theme === theme)));
+    palette.hidden = true;
+  };
+  const guide = document.getElementById('guide')!;
+  const toggleThemes = () => {
+    guide.hidden = true;
+    palette.hidden = !palette.hidden;
+  };
+  button('How to play').onclick = () => {
+    palette.hidden = true;
+    guide.hidden = !guide.hidden;
+  };
+  palette.querySelectorAll<HTMLButtonElement>('[data-theme]').forEach(b => b.onclick = () => {
+    choose(b.dataset.theme!);
+    try { localStorage.setItem(key,b.dataset.theme!); } catch { /* private browsing */ }
+  });
+  document.addEventListener('keydown', event => { if (event.key === 'Escape') palette.hidden = guide.hidden = true; });
+  main.addEventListener('pointerdown', e => {
+    if (!(e.target as Element).closest('#guide, button[title="How to play"]')) guide.hidden = true;
+    if (!(e.target as Element).closest('#themes, button[title="Themes"]')) palette.hidden = true;
+  });
+  const canvas = document.getElementById('restaurant') as HTMLCanvasElement;
+  const fallback = () => {
+    status.hidden = false;
+    status.textContent = '3D is unavailable. Use the stations below to manage your café.';
+    main.querySelector<HTMLElement>('.camera')!.hidden = true;
+    palette.hidden = guide.hidden = true;
+  };
+  canvas.addEventListener('webglcontextlost', fallback);
+  canvas.addEventListener('webglcontextrestored', () => location.reload());
+  import('./cafe').then(({createCafe}) => {
+    if (!canvas.isConnected) return;
+    game = createCafe(canvas,document.getElementById('tip')!,{
+      announce,
+      lighting: evening => button('Evening').setAttribute('aria-pressed',String(evening)),
+      navigate(action) {
+        if (action === 'theme') return toggleThemes();
+        if (action.startsWith('item:')) {
+          showItem = action.slice(5);
+          location.hash = 'inventory';
+        } else if (action === 'deliveries') {
+          deliveriesFirst = true;
+          location.hash = 'orders';
+        } else location.hash = action;
+      },
+    });
+    let saved: string | null = null;
+    try { saved = localStorage.getItem(key); } catch { /* private browsing */ }
+    choose(saved && Object.hasOwn(themes,saved) ? saved : 'courtyard');
+    button('Rotate left').onclick = () => game?.orbit(-.34,0);
+    button('Rotate right').onclick = () => game?.orbit(.34,0);
+    button('Zoom in').onclick = () => game?.zoom(1.24);
+    button('Zoom out').onclick = () => game?.zoom(1/1.24);
+    button('Reset view').onclick = () => game?.reset();
+    button('Themes').onclick = toggleThemes;
+    button('Evening').onclick = () => game?.timeOfDay();
+    game.sync(D.items,D.orders.filter(o => o.status === 'approved').length,tab,false);
+    status.hidden = true;
+  }).catch(error => { console.error(error); fallback(); });
+}
+
 function render(receipt?: string) {
   const low = D.items.filter(isLow);
   const pending = D.orders.filter((o) => o.status === 'pending');
@@ -167,67 +281,30 @@ function render(receipt?: string) {
     { key: 'orders', label: 'Orders', detail: pending.length ? `${pending.length} to approve` : incoming.length ? `${incoming.length} to receive` : `${D.orders.length} orders`, alert: pending.length },
     { key: 'suppliers', label: 'Suppliers', detail: `${D.suppliers.length} listed`, alert: 0 },
   ];
-  const floor = `<div class="floor" aria-label="Restaurant floor">
-    <nav class="village" aria-label="Restaurant stations">
-      <div class="scenery" aria-hidden="true">
-        ${cafe(D.items, !!receipt, incoming.length > 0)}
-        <i class="steam"></i>
-      </div>
-      ${stations.map(({ key, label, detail, alert }) => `
-        <a class="station" href="#${key}" id="station-${key}" aria-haspopup="dialog">
-          <span class="sign">${NAV_IC[key]}<span>${label}<small class="${alert ? 'attention' : ''}">${detail}</small></span></span>
-        </a>`).join('')}
-    </nav>
-  </div>
-  <a class="spend" href="#orders">Approved spend <b>${rs(spend)}</b></a>
-  <nav class="shortcuts" aria-label="Quick access">${stations.map(({key, label, alert}) =>
-    `<a href="#${key}">${NAV_IC[key]}${label}${alert ? `<b>${alert}</b>` : ''}</a>`).join('')}</nav>`;
+  main.querySelector('.spend')!.innerHTML = `Approved spend <b>${rs(spend)}</b>`;
+  const nav = main.querySelector('.stations')!;
+  nav.innerHTML = stations.map(({key,label,detail,alert}) =>
+    `<a class="station" href="#${key}" id="station-${key}" aria-haspopup="dialog">
+      ${NAV_IC[key]}<span>${label}<small class="${alert ? 'attention' : ''}">${detail}</small></span>
+    </a>`).join('');
+  if (tab !== 'orders') deliveriesFirst = false;
+  const active = deliveriesFirst ? [...incoming,...pending] : [...pending,...incoming];
   const items = [...D.items].sort((a, b) => Number(isLow(b)) - Number(isLow(a)) || String(a.name).localeCompare(b.name));
   const sups = [...D.suppliers].sort((a, b) => (b.onTime || 0) - (a.onTime || 0));
   let body = '';
   if (tab === 'inventory') body = `<section class="blk"><div class="blk-h"><h2>Inventory</h2><button class="btn saffron small" id="add">Add item</button></div>
       <div class="grid">${editing === 'new' ? editCard() : ''}${items.map(itemCard).join('') || '<p class="muted">No items yet.</p>'}</div></section>`;
   if (tab === 'orders') body = `<section class="blk"><div class="blk-h"><h2>Orders</h2><span class="hint">${pending.length} awaiting approval · ${incoming.length} to receive · ${rs(spend)} approved</span></div>
-      <div class="list">${[...pending, ...incoming, ...D.orders.filter(o => !['pending', 'approved'].includes(o.status))].map(orderRow).join('') || '<p class="muted">No orders yet.</p>'}</div></section>`;
+      <div class="list">${[...active, ...D.orders.filter(o => !['pending', 'approved'].includes(o.status))].map(orderRow).join('') || '<p class="muted">No orders yet.</p>'}</div></section>`;
   if (tab === 'suppliers') body = `<section class="blk"><div class="blk-h"><h2>Suppliers</h2><span class="hint">Ranked by on-time deliveries</span></div>
       <div class="grid">${sups.map(supCard).join('') || '<p class="muted">No suppliers yet.</p>'}</div></section>`;
-  const oldFloor = main.querySelector('.floor');
-  const entering = oldFloor && !main.querySelector('dialog') && body;
-  const leaving = oldFloor && main.querySelector('dialog') && !body;
-  const offset = oldFloor?.scrollLeft;
-  const scroll = main.querySelector('.dash')?.scrollTop;
-  main.innerHTML = floor;
-  const viewport = main.querySelector('.floor')!;
-  viewport.scrollLeft = offset ?? (viewport.scrollWidth - viewport.clientWidth) / 2;
-  const camera = viewport.querySelector<HTMLElement>('.scenery')!;
-  camera.dataset.view = body ? tab : previousStation;
-  if (leaving) camera.classList.add('pull-back');
-  if (receipt) {
-    const lane = document.getElementById('station-suppliers')!;
-    viewport.scrollLeft = lane.offsetLeft + (lane.offsetWidth - viewport.clientWidth) / 2;
-    lane.focus({ preventScroll: true });
-    const note = document.createElement('div');
-    note.className = 'receipt';
-    note.setAttribute('role', 'status');
-    note.textContent = receipt;
-    main.append(note);
-    window.setTimeout(() => {
-      if (!note.isConnected) return;
-      note.remove();
-      viewport.querySelector('.tempo')?.remove();
-      if (!incoming.length) viewport.querySelectorAll('.porter, .crates').forEach(el => el.remove());
-    }, 5200);
-  }
+  const oldDialog = main.querySelector('dialog');
+  const scroll = oldDialog?.querySelector('.dash')?.scrollTop;
+  oldDialog?.remove();
+  game?.sync(D.items, incoming.length, tab, !!receipt);
+  if (receipt) announce(receipt);
   if (!body) return;
-  camera.classList.add('close-up');
-  if (entering) camera.classList.add('move-in');
-  // Center the selected room behind its ledger on narrow screens.
-  const station = document.getElementById('station-' + tab)!;
-  viewport.scrollTo({
-    left: station.offsetLeft + (station.offsetWidth - viewport.clientWidth) / 2,
-    behavior: entering && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'instant',
-  });
-
+  const entering = !oldDialog;
   const dialog = document.createElement('dialog');
   dialog.className = entering ? 'ledger arriving' : 'ledger';
   dialog.setAttribute('aria-labelledby', 'stationTitle');
@@ -245,6 +322,12 @@ function render(receipt?: string) {
   dialog.showModal();
   const page = dialog.querySelector('.dash')!;
   page.scrollTop = scroll ?? 0;
+  if (showItem) {
+    const selected = document.getElementById('item-' + showItem);
+    selected?.classList.add('selected');
+    selected?.scrollIntoView({ block: 'center' });
+    showItem = '';
+  }
   if (editing) {
     page.querySelector('.edit')?.scrollIntoView({ block: 'center' });
     page.querySelector<HTMLInputElement>('[name=name]')?.focus();
