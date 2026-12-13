@@ -1,4 +1,4 @@
-// Bhandar Live proxy: browser <-> this Worker <-> Vertex AI Gemini Live.
+// Stocked Live proxy: browser <-> this Worker <-> Vertex AI Gemini Live.
 // Holds the Google service-account key, so no Google credential ever reaches the browser.
 // The browser must present a short-lived ticket signed by the Vercel /api/token endpoint.
 

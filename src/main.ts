@@ -20,7 +20,7 @@ function say(who: 'cook' | 'agent', text: string) {
   if (!cur || cur.who !== who) {
     const el = document.createElement('div');
     el.className = `msg ${who}`;
-    el.innerHTML = `<span class="who">${who === 'cook' ? 'Cook' : 'Bhandar'}</span><p></p>`;
+    el.innerHTML = `<span class="who">${who === 'cook' ? 'Cook' : 'Stocked'}</span><p></p>`;
     tEl.appendChild(el);
     cur = { who, el };
   }
@@ -267,7 +267,7 @@ function renderOrders(s: State) {
   const pending = s.orders.filter((o) => o.status === 'pending').length;
   $('pendingCount').textContent = pending ? String(pending) : '';
   const el = $('tab-orders');
-  if (!s.orders.length) { el.innerHTML = `<div class="blank"><div class="ic">✓</div><b>No orders yet</b><p>When stock runs low, Bhandar drafts an order here. Nothing goes to a supplier until you approve.</p></div>`; return; }
+  if (!s.orders.length) { el.innerHTML = `<div class="blank"><div class="ic">✓</div><b>No orders yet</b><p>When stock runs low, Stocked drafts an order here. Nothing goes to a supplier until you approve.</p></div>`; return; }
   el.querySelector('.blank')?.remove();
   const html = s.orders.map((o) => {
     const sup = s.suppliers.find((x) => x.id === o.supplier)!;
