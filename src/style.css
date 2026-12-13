@@ -195,7 +195,6 @@ kbd { font: 600 11px var(--mono); background: var(--panel2); border: 1px solid v
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 .toast.good { border-color: rgba(37, 211, 102, .5); } .toast.bad { border-color: rgba(255, 91, 74, .55); }
 
-body.noisy .ptt-wrap::after { content: 'Kitchen noise on'; position: absolute; top: 10px; left: 14px; font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--chili); }
 
 ::-webkit-scrollbar { width: 8px; } ::-webkit-scrollbar-thumb { background: #ddd3c3; border-radius: 9px; }
 
@@ -326,7 +325,6 @@ body.noisy .ptt-wrap::after { content: 'Kitchen noise on'; position: absolute; t
 .ptt[data-state='talking'] .m-body, .ptt[data-state='auto'] .m-body { fill: #fffdf8; }
 .ptt[data-state='idle'] { animation: nudge 2.6s infinite; }
 @keyframes nudge { 0%, 80%, 100% { transform: rotate(0); } 85% { transform: rotate(-6deg); } 90% { transform: rotate(5deg); } 95% { transform: rotate(-3deg); } }
-body.noisy .ptt-wrap::after { content: 'noise on'; top: auto; bottom: 2px; left: auto; right: 0; }
 
 @media (max-width: 1100px) {
   body { overflow: auto; }
@@ -431,3 +429,11 @@ body.noisy #noiseVol { display: block; }
   .scard .chip { padding: 2px 6px; font-size: 10px; }
 }
 @media (max-width: 360px) { .stock-cards { grid-template-columns: 1fr; } }
+
+.typebox { display: flex; gap: 8px; padding: 8px 12px 12px; }
+.typebox input { flex: 1; min-width: 0; height: 38px; border-radius: 12px; border: 1px solid var(--line2); background: var(--panel2); padding: 0 12px; font: 14px var(--font); color: var(--text); }
+.typebox input:focus { outline: 2px solid rgba(224, 138, 0, .35); border-color: var(--saffron); background: #fff; }
+.typebox button { width: 38px; height: 38px; border-radius: 12px; background: var(--saffron); display: grid; place-items: center; }
+.typebox svg { width: 18px; height: 18px; fill: #fff; }
+.chat .asks { border-top: 1px solid var(--line); }
+.toggle[aria-pressed='true'] span:last-child::before { content: '🔊 '; }

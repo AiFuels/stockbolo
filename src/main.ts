@@ -86,12 +86,15 @@ function applyMode() {
   if (mic.live) waitingFirstAudio = true;
   setPtt(agent.connected ? 'ready' : 'idle');
 }
-async function startShift() {
+let starting: Promise<void> | null = null;
+function startSession() { return starting || (starting = openSession().finally(() => { starting = null; })); }
+async function openSession() {
   setPtt('connecting');
   try {
     speaker = speaker || new Speaker();
     speaker.ctx.resume();
-    await mic.init();
+    // Voice first; if the mic is refused, typing still works in the same session.
+    await mic.init().catch((e) => { if (String(e?.name) === 'NotAllowedError') toast('Microphone blocked: you can still type', 'bad'); });
     // Always-on echo gate: while the agent's own voice is coming out of the speaker, only clearly
     // louder, close-up speech gets through (a barge-in); quieter sound is its own echo or the kitchen.
     mic.onChunk = (b, peak) => {
@@ -101,7 +104,7 @@ async function startShift() {
     };
     agent.mode = mode;
     await agent.connect();
-    sysNote('Shift started · Gemini Live connected · listening');
+    sysNote('Gemini Live connected · listening');
     applyMode();
   } catch (e: any) {
     setPtt('idle');
@@ -109,7 +112,7 @@ async function startShift() {
   }
 }
 function down() {
-  if (!agent.connected) { if (ptt.dataset.state === 'idle') startShift(); return; }
+  if (!agent.connected) { if (ptt.dataset.state === 'idle') startSession(); return; }
   if (mode === 'auto') { muted = !muted; mic.live = !muted; setPtt('ready'); return; }
   if (talking) return;
   talking = true;
@@ -345,7 +348,7 @@ function renderTools(s: State) {
   const counts: Record<string, number> = {}, blocked: Record<string, number> = {}, last: Record<string, number> = {};
   for (const l of s.log) { if (l.by !== 'agent') continue; counts[l.tool] = (counts[l.tool] || 0) + 1; if (!l.ok) blocked[l.tool] = (blocked[l.tool] || 0) + 1; last[l.tool] = Math.max(last[l.tool] || 0, l.at); }
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
-  $('tab-tools').innerHTML = `<p class="lead"><b>${TOOLS.length} tools</b> Gemini can call by itself · <b>${total}</b> calls this shift. Writes need a read-back; sending needs the owner.</p>
+  $('tab-tools').innerHTML = `<p class="lead"><b>${TOOLS.length} tools</b> Gemini can call by itself · <b>${total}</b> calls this session. Writes need a read-back; sending needs the owner.</p>
     <div class="tgrid">${TOOLS.map(([n, ic, what, kind, guard]) => `<div class="tool ${kind} ${(counts[n] || 0) > (lastCounts[n] ?? (counts[n] || 0)) ? 'hit' : ''}">
       <div class="t-top"><span class="t-ic">${ic}</span><span class="t-kind">${kind === 'read' ? 'Read' : kind === 'write' ? 'Write' : 'Approval gate'}</span><b class="t-n">${counts[n] || 0}<small>×</small></b></div>
       <code>${n}</code><p>${what}</p><small class="t-guard">${guard}</small>
@@ -391,6 +394,7 @@ $('noise').addEventListener('click', () => {
   const b = $('noise'); const on = b.getAttribute('aria-pressed') !== 'true';
   b.setAttribute('aria-pressed', String(on)); on ? noise.start() : noise.stop();
   document.body.classList.toggle('noisy', on);
+  b.querySelector('span:last-child')!.textContent = on ? 'Noise on' : 'Kitchen noise';
 });
 $('reset').addEventListener('click', () => { if (confirm('Reset stock, orders and supplier records to the starting demo data?')) { prevQty.clear(); orderHtml.clear(); $('tab-orders').innerHTML = ''; $('stockCards').innerHTML = ''; resetDemo(); tEl.innerHTML = ''; cur = null; sysNote('Demo kitchen reset'); } });
 let toastT = 0;
@@ -405,12 +409,19 @@ const ASKS = [
   'Atta 8 kilo bacha hai', 'Kal subah ke liye kya order karein?', 'Sharma ka maal aa gaya, time pe',
 ];
 $('asks').innerHTML = `<span>Ask</span>` + ASKS.map((q) => `<button>${esc(q)}</button>`).join('');
-$('asks').addEventListener('click', (e) => {
-  const b = (e.target as HTMLElement).closest('button'); if (!b) return;
-  if (!agent.connected) { toast('Start the shift first', 'bad'); return; }
-  speaker?.stop(); cur = null; say('cook', b.textContent!); cur = null;
+// Typed turns (chips or the text box) go into the same Live session; replies are still spoken.
+async function sendText(text: string) {
+  text = text.trim(); if (!text) return;
+  if (!agent.connected) { await startSession(); if (!agent.connected) return; }
+  speaker?.stop(); cur = null; say('cook', text); cur = null;
   releasedAt = performance.now(); waitingFirstAudio = true;
-  agent.note(b.textContent!);
+  agent.note(text);
+}
+$('asks').addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest('button'); if (b) sendText(b.textContent!);
+});
+$('typeForm').addEventListener('submit', (e) => {
+  e.preventDefault(); const inp = $('typeIn') as HTMLInputElement; const t = inp.value; inp.value = ''; sendText(t);
 });
 
 applyMode();
