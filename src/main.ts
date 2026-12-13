@@ -403,13 +403,7 @@ function toast(msg: string, kind = '') {
   clearTimeout(toastT); toastT = window.setTimeout(() => t.classList.remove('show'), 3200);
 }
 // Things to ask: tap one to send it as text (handy for demos); speaking it works the same.
-const ASKS = [
-  'Paneer kitna bacha hai?', 'Kya kya kam hai?', 'Sabse fast supplier kaun hai?', 'Gupta se kyun nahi?',
-  'Ghee kahan se mangaye?', 'Kaunse orders pending hain?', 'Sharma ka maal kitni der mein aayega?',
-  'Atta 8 kilo bacha hai', 'Kal subah ke liye kya order karein?', 'Sharma ka maal aa gaya, time pe',
-];
-$('asks').innerHTML = `<span>Ask</span>` + ASKS.map((q) => `<button>${esc(q)}</button>`).join('');
-// Typed turns (chips or the text box) go into the same Live session; replies are still spoken.
+// Typed turns (the text box) go into the same Live session; replies are still spoken.
 async function sendText(text: string) {
   text = text.trim(); if (!text) return;
   if (!agent.connected) { await startSession(); if (!agent.connected) return; }
@@ -417,9 +411,6 @@ async function sendText(text: string) {
   releasedAt = performance.now(); waitingFirstAudio = true;
   agent.note(text);
 }
-$('asks').addEventListener('click', (e) => {
-  const b = (e.target as HTMLElement).closest('button'); if (b) sendText(b.textContent!);
-});
 $('typeForm').addEventListener('submit', (e) => {
   e.preventDefault(); const inp = $('typeIn') as HTMLInputElement; const t = inp.value; inp.value = ''; sendText(t);
 });

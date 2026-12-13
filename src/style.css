@@ -435,5 +435,5 @@ body.noisy #noiseVol { display: block; }
 .typebox input:focus { outline: 2px solid rgba(224, 138, 0, .35); border-color: var(--saffron); background: #fff; }
 .typebox button { width: 38px; height: 38px; border-radius: 12px; background: var(--saffron); display: grid; place-items: center; }
 .typebox svg { width: 18px; height: 18px; fill: #fff; }
-.chat .asks { border-top: 1px solid var(--line); }
+.typebox { border-top: 1px solid var(--line); padding-top: 10px; }
 .toggle[aria-pressed='true'] span:last-child::before { content: '🔊 '; }
