@@ -4,19 +4,28 @@ import { CAFE_POS, distanceKm, avgMins, onTimeRate, type State } from './store';
 
 export const GMAPS_KEY: string = import.meta.env.VITE_GMAPS_KEY || '';
 
+// Google Maps can fail late: a key not allowed on this domain loads the script fine, then calls
+// gm_authFailure after the map is drawn and shows a grey error box. Any failure, early or late,
+// goes to the handler, which swaps in the Leaflet map.
+let failed = false;
+let onFail: ((e: Error) => void) | undefined;
+export function onGoogleMapFail(fn: (e: Error) => void) { onFail = fn; }
+function fail(e: Error) { if (failed) return; failed = true; gmap = undefined; for (const k in gpins) delete gpins[k]; onFail?.(e); }
+
 let loading: Promise<void> | undefined;
 function load(): Promise<void> {
-  if ((window as any).google?.maps) return Promise.resolve();
-  return (loading ??= new Promise((res, rej) => {
+  if (failed) return Promise.reject(new Error('Google Maps unavailable'));
+  if ((window as any).google?.maps?.Map) return Promise.resolve();
+  return (loading ??= new Promise<void>((res, rej) => {
     const cb = '__gmapsReady';
-    (window as any)[cb] = () => res();
+    const timer = setTimeout(() => rej(new Error('Google Maps load timed out')), 10000);
+    (window as any)[cb] = () => { clearTimeout(timer); res(); };
+    (window as any).gm_authFailure = () => { const e = new Error('Google Maps key rejected on this domain'); rej(e); fail(e); };
     const s = document.createElement('script');
     s.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(GMAPS_KEY)}&callback=${cb}&loading=async&v=weekly`;
-    s.async = true; s.onerror = () => rej(new Error('Google Maps failed to load'));
-    // Invalid or restricted key: Google calls this instead of throwing.
-    (window as any).gm_authFailure = () => rej(new Error('Google Maps key rejected'));
+    s.async = true; s.onerror = () => { clearTimeout(timer); rej(new Error('Google Maps failed to load')); };
     document.head.appendChild(s);
-  }));
+  }).catch((e) => { fail(e); throw e; }));
 }
 
 type Html = { el: HTMLDivElement; setHtml(h: string): void; setTitle(t: string): void };

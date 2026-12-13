@@ -1,7 +1,7 @@
 import { getState, subscribe, resetDemo, tools, isLow, onTimeRate, lateThisMonth, fmt, distanceKm, etaMin, CAFE_POS, avgMins, scorecards, WEIGHTS, findItem, type Item, type State, type Order } from './store';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { GMAPS_KEY, renderGoogleMap } from './gmap';
+import { GMAPS_KEY, renderGoogleMap, onGoogleMapFail } from './gmap';
 import { Mic, Speaker, KitchenNoise } from './audio';
 import { Agent } from './live';
 
@@ -263,9 +263,17 @@ let map: L.Map | undefined;
 const pins: Record<string, L.Marker> = {};
 const pinIcon = (cls: string, label: string) => L.divIcon({ className: '', html: `<div class="pin ${cls}"><span>${label}</span></div>`, iconSize: [30, 30], iconAnchor: [15, 30] });
 let useGoogle = !!GMAPS_KEY;
+// Any Google Maps failure (bad key, blocked domain, network) swaps in the Leaflet map.
+onGoogleMapFail((e) => {
+  console.warn(e.message, '- using OpenStreetMap');
+  useGoogle = false;
+  const old = $('map'); const fresh = old.cloneNode(false) as HTMLElement; fresh.classList.remove('gmap'); old.replaceWith(fresh);
+  map = undefined; for (const k in pins) delete pins[k];
+  renderMap(getState());
+});
 function renderMap(s: State) {
   if (useGoogle) {
-    renderGoogleMap($('map'), s).catch((e) => { console.warn(e); useGoogle = false; $('map').classList.remove('gmap'); $('map').innerHTML = ''; renderMap(getState()); });
+    renderGoogleMap($('map'), s).catch(() => {}); // failures go to onGoogleMapFail
     return;
   }
   if (!map) {
