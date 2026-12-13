@@ -1,0 +1,122 @@
+{
+  "note": "Synthetic responses in the shape of Places API (New) places:searchText, used by tests/integration/places.int.ts instead of billed Google calls. Names, numbers and ids are made up.",
+  "request": {
+    "textQuery": "dairy wholesaler",
+    "center": {
+      "lat": 18.5362,
+      "lng": 73.894
+    }
+  },
+  "response": {
+    "places": [
+      {
+        "id": "fixture-1",
+        "displayName": {
+          "text": "Fixture Dairy Koregaon",
+          "languageCode": "en"
+        },
+        "formattedAddress": "Koregaon Park, Pune, Maharashtra 411001, India",
+        "shortFormattedAddress": "Koregaon Park, Pune",
+        "location": {
+          "latitude": 18.539,
+          "longitude": 73.896
+        },
+        "rating": 4.3,
+        "userRatingCount": 120,
+        "currentOpeningHours": {
+          "openNow": true
+        },
+        "regularOpeningHours": {
+          "weekdayDescriptions": [
+            "Monday: 6:00 AM – 10:00 PM",
+            "Tuesday: 6:00 AM – 10:00 PM"
+          ]
+        },
+        "nationalPhoneNumber": "020 0000 0001",
+        "googleMapsUri": "https://maps.google.com/?cid=fixture-1",
+        "businessStatus": "OPERATIONAL"
+      },
+      {
+        "id": "fixture-2",
+        "displayName": {
+          "text": "Fixture Milk Centre",
+          "languageCode": "en"
+        },
+        "formattedAddress": "Mundhwa Road, Pune, Maharashtra 411001, India",
+        "shortFormattedAddress": "Mundhwa Road, Pune",
+        "location": {
+          "latitude": 18.53,
+          "longitude": 73.901
+        },
+        "rating": 4.1,
+        "userRatingCount": 56,
+        "currentOpeningHours": {
+          "openNow": false
+        },
+        "regularOpeningHours": {
+          "weekdayDescriptions": [
+            "Monday: 6:00 AM – 10:00 PM",
+            "Tuesday: 6:00 AM – 10:00 PM"
+          ]
+        },
+        "nationalPhoneNumber": "020 0000 0002",
+        "googleMapsUri": "https://maps.google.com/?cid=fixture-2",
+        "businessStatus": "OPERATIONAL"
+      },
+      {
+        "id": "fixture-3",
+        "displayName": {
+          "text": "Fixture Closed Dairy",
+          "languageCode": "en"
+        },
+        "formattedAddress": "Koregaon Park, Pune, Maharashtra 411001, India",
+        "shortFormattedAddress": "Koregaon Park, Pune",
+        "location": {
+          "latitude": 18.537,
+          "longitude": 73.893
+        },
+        "rating": 4.3,
+        "userRatingCount": 120,
+        "currentOpeningHours": {
+          "openNow": true
+        },
+        "regularOpeningHours": {
+          "weekdayDescriptions": [
+            "Monday: 6:00 AM – 10:00 PM",
+            "Tuesday: 6:00 AM – 10:00 PM"
+          ]
+        },
+        "nationalPhoneNumber": "020 0000 0003",
+        "googleMapsUri": "https://maps.google.com/?cid=fixture-3",
+        "businessStatus": "CLOSED_PERMANENTLY"
+      },
+      {
+        "id": "fixture-4",
+        "displayName": {
+          "text": "Fixture Far Dairy",
+          "languageCode": "en"
+        },
+        "formattedAddress": "Kharadi, Pune, Maharashtra 411001, India",
+        "shortFormattedAddress": "Kharadi, Pune",
+        "location": {
+          "latitude": 18.576,
+          "longitude": 73.937
+        },
+        "rating": 3.9,
+        "userRatingCount": 12,
+        "currentOpeningHours": {
+          "openNow": true
+        },
+        "regularOpeningHours": {
+          "weekdayDescriptions": [
+            "Monday: 6:00 AM – 10:00 PM",
+            "Tuesday: 6:00 AM – 10:00 PM"
+          ]
+        },
+        "nationalPhoneNumber": "020 0000 0004",
+        "googleMapsUri": "https://maps.google.com/?cid=fixture-4",
+        "businessStatus": "OPERATIONAL"
+      }
+    ]
+  }
+}

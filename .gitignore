@@ -3,5 +3,6 @@ dist
 .env*
 .vercel
 server/api/
-tests/.roles.mjs
-tests/.places.mjs
+test-results/
+playwright-report/
+*-debug.log
