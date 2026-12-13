@@ -1,98 +1,159 @@
-# StockBolo — Just say it. We’ll stock it.
+<div align="center">
 
-Voice stock counts and supplier orders for café kitchens, in Hindi, Marathi and Hinglish, built on Gemini Live.
+<img src="docs/icon.svg" width="88" alt="StockBolo icon" />
 
-**Live:** https://stockbolo.vercel.app · Built for *Build with Gemini* (YourStory × Google Cloud × Hack2skill), PS 02: deskless, vernacular operations.
+# StockBolo
 
-The cook holds one big button and says, in Hindi, Marathi or Hinglish, *"paneer 2 kilo bacha, doodh khatam, tamatar 5 kilo"*. Gemini Live reads it back, takes a mid-sentence correction (*"nahi, paneer 3 kilo"*), updates stock, flags what is low, and recommends a supplier on **price and punctuality**. The owner approves with one tap (or says *"haan, bhej do"*), and the order goes to the supplier as a WhatsApp message. When the delivery arrives, marking it on time or late updates that supplier's record, which decides the next recommendation.
+### Just say it. We'll stock it.
 
-## The problem
+Voice stock counts and supplier orders for café kitchens, in Hindi, Marathi and Hinglish.
 
-Closing stock in a small Indian café kitchen is done on paper at the end of a 12-hour shift: count, write, phone the owner, the owner calls or WhatsApps a supplier from memory. It takes about 30 minutes, items get missed, and orders go to whoever is cheapest today rather than whoever actually turns up on time. The people doing it have wet hands, are standing at a hot range, and think in Hindi or Marathi, not in a spreadsheet.
+[![Live demo](https://img.shields.io/badge/Live_demo-stockbolo.vercel.app-FFB23F?style=for-the-badge)](https://stockbolo.vercel.app)
+![Gemini Live](https://img.shields.io/badge/Gemini_Live-native_audio-4285F4?style=for-the-badge&logo=googlegemini&logoColor=white)
+![Vertex AI](https://img.shields.io/badge/Vertex_AI-4285F4?style=for-the-badge&logo=googlecloud&logoColor=white)
+![Google Cloud](https://img.shields.io/badge/Google_Cloud-34A853?style=for-the-badge&logo=googlecloud&logoColor=white)
+![PS 02](https://img.shields.io/badge/PS_02-deskless_%26_vernacular-EA4335?style=for-the-badge)
 
-## Why voice, and why push-to-talk
+## [▶ Try it live](https://stockbolo.vercel.app)
 
-- **Hands are busy and dirty.** Speaking a count is faster than typing it, and needs no literacy in English UI.
-- **Vernacular, code-mixed speech.** "Dedh kilo", "khatam", "kanda" (Marathi for onion) are understood directly by a native-audio model; no translation step.
-- **Kitchens are loud.** Always-on voice detection fires on every pan clatter and exhaust hood. StockBolo turns automatic voice detection off and uses **push-to-talk**: the app marks the start and end of speech itself (`activityStart` / `activityEnd`), so noise never interrupts the agent, and pressing the button while it is speaking *is* the interruption.
-- **Read-back before every write.** Nothing is saved until the agent has read the numbers back and heard "haan". The `update_stock` tool refuses unless `read_back_confirmed` is true.
-- **Human approval gate.** `place_order` refuses any order the owner has not approved. Approval comes only from the manager panel or the owner's spoken yes, which is recorded word-for-word.
-- **No bot phone calls to suppliers.** Suppliers ignore robocalls; they answer WhatsApp. Orders are sent as a WhatsApp message (mocked in this prototype, previewed on screen).
+<sub>Built for <i>Build with Gemini</i> (YourStory × Google Cloud × Hack2skill), PS 02.</sub>
+
+<img src="docs/screenshot-desktop.png" alt="StockBolo kitchen dashboard: stock cards, conversation, approvals and the push-to-talk mascot" />
+
+</div>
+
+## How it works
+
+| | Step | The cook or owner says |
+|---|---|---|
+| 🗣️ | **Count**: speak the closing stock | *"Paneer 2 kilo bacha, doodh khatam, tamatar 5 kilo"* |
+| 🔁 | **Read back and correct**: nothing is saved until confirmed | *"Nahi, paneer 3 kilo"* … *"Haan"* |
+| 🚩 | **Low-stock flag**: items under reorder level are named | *"Kya kya kam hai?"* |
+| 🏪 | **Supplier pick**: ranked on price **and** punctuality | *"Haan, Sharma ko draft karo"* |
+| ✅ | **Owner approval → WhatsApp order → delivery tracking** | *"Haan, bhej do"* … *"Sharma ka maal aa gaya, late aaya"* |
+
+A late delivery lowers that supplier's on-time score, which changes the next recommendation.
+
+## Try it in 30 seconds
+
+Open **[stockbolo.vercel.app](https://stockbolo.vercel.app)** in Chrome, tap the mascot, allow the mic. Hold the mascot (or Space) and say:
+
+1. **"Paneer 2 kilo bacha, doodh khatam, tamatar 5 kilo"** → it reads the counts back.
+2. **"Nahi, paneer 3 kilo"**, then **"Haan"** → stock updates, doodh turns red, it recommends a supplier.
+3. **"Haan, bhej do"** (or tap *Approve & send on WhatsApp*) → the WhatsApp order preview appears.
+
+Turn on **Kitchen noise** to see that clatter never triggers it. **Reset** restores the demo kitchen.
+
+<p align="center"><img src="docs/screenshot-tablet.png" width="420" alt="StockBolo on a kitchen tablet" /></p>
 
 ## Architecture
 
-```
- Browser (kitchen tablet)            Vercel                 Cloudflare Worker        Google Cloud
- ┌───────────────────────────┐ POST ┌────────────────┐     ┌──────────────────┐     ┌─────────────────┐
- │ Push-to-talk, 16 kHz mic  │ ───► │ /api/token     │     │ Live proxy       │     │ Vertex AI       │
- │ Live WebSocket            │ ◄─── │ signed 2-min   │     │ holds the        │ ──► │ Gemini Live     │
- │  audio in → audio out     │      │ ticket         │     │ service-account  │ ◄── │ native audio    │
- │  transcripts both ways    │      └────────────────┘     │ key, pins model  │     │ (aifuels-labs)  │
- │  function calls → tools   │ ═══════ WebSocket ════════► │                  │     └─────────────────┘
- │ Stock·Approvals·Suppliers │                             └──────────────────┘
- │ localStorage + Broadcast  │
- └───────────────────────────┘
+```mermaid
+flowchart LR
+  mic["🎙️ Browser mic<br/>push-to-talk, 16 kHz"] -->|POST| api["App server<br/>/api/token (Vercel)"]
+  api -->|"signed 2-min ticket"| mic
+  mic <==>|"WebSocket + ticket"| proxy["Live proxy<br/>Cloudflare Worker<br/>holds service-account key"]
+  proxy <==> gemini["Gemini Live<br/>native audio<br/>on Vertex AI"]
+  gemini -->|function calls| tools["Tools in the browser<br/>stock · suppliers · orders"]
+  tools --> gate{"Owner<br/>approved?"}
+  gate -->|yes| wa["📲 WhatsApp order<br/>(preview, mocked)"]
+  gate -->|no| refused["Refused"]
 ```
 
-- **Gemini on Google Cloud:** Gemini Live runs on **Vertex AI** in the `aifuels-labs` project. Vertex Live has no browser tokens, so a small **Cloudflare Worker** (`proxy/`) holds the service-account key, gets Google access tokens, opens the Vertex Live WebSocket and relays messages. It sets the model itself, so a browser can't pick another one.
-- **No credentials in the browser:** `/api/token` hands out an HMAC-signed ticket valid for 2 minutes; the Worker refuses connections without one.
-- **Gemini API fallback:** with `LIVE_BACKEND=gemini`, `/api/token` mints a single-use Gemini API ephemeral token instead and the browser connects straight to Gemini Live. The browser speaks the same Live protocol either way (`src/live.ts`, no SDK).
-- **Model:** a Gemini Live native-audio model (`LIVE_MODEL`). Audio in, audio out, input and output transcription and function calling in one session.
-- **Session resumption and context compression** are on, so a long shift survives reconnects.
-- **State:** a small store in the browser (`src/store.ts`), saved in `localStorage` and synced between tabs with `BroadcastChannel`, so every visitor gets their own demo kitchen and a manager tab stays in sync with the kitchen tab. *Reset* restores the demo data. A production version would move the same store behind an API.
-- **Latency badge:** time from releasing the talk button to the first audio chunk of the reply.
-- **Kitchen noise toggle:** a synthetic kitchen (exhaust hood rumble, tawa sizzle, steel clatter) generated with Web Audio, for demoing in a quiet room.
+The browser never holds a Google credential, and the proxy pins the model.
 
 ## Tools (Gemini function calling)
 
-Every write is idempotent, because an interruption can cancel or repeat a tool call.
-
-| Tool | What it does | Safety |
+| Tool | What it does | Needs approval |
 |---|---|---|
-| `get_stock(item?)` | Current stock, one item or all | read |
-| `update_stock(updates[], read_back_confirmed)` | Sets counted quantities (absolute, so repeats are harmless). Understands Hindi/Marathi/English names, g/ml | refused unless read back and confirmed |
-| `get_low_stock()` | Items at or below reorder level, with a suggested order up to par | read |
-| `compare_suppliers(items[])` | Ranks suppliers: 40% on-time record, 30% price, 15% delivery time (tracked), 15% availability today | read |
-| `draft_purchase_order(supplier, items[], reason)` | Creates a **pending** order | same draft twice returns the existing one |
-| `approve_order(po_id, spoken_by_owner)` | Records the owner's spoken approval, word for word | only on an explicit owner yes |
-| `place_order(po_id)` | Sends the approved order as a WhatsApp message | refused unless approved; never sends twice |
-| `mark_delivered(po_id, on_time)` | Records the delivery, adds stock, updates punctuality | second call changes nothing |
-| `list_orders()` | Recent orders and status | read |
+| `get_stock` | Current stock, one item or all | No |
+| `update_stock` | Saves counted quantities (absolute, safe to repeat) | Read-back "haan" from the cook |
+| `get_low_stock` | Items at or below reorder level, with suggested quantity | No |
+| `compare_suppliers` | Ranks: 40% on-time, 30% price, 15% delivery time, 15% availability | No |
+| `draft_purchase_order` | Creates a **pending** order; repeats don't duplicate | No (creates a draft only) |
+| `approve_order` | Records the owner's spoken yes, word for word | **Owner** |
+| `place_order` | Sends an approved order on WhatsApp, never twice | **Yes**, refused otherwise |
+| `mark_delivered` | Adds the stock and updates the supplier's punctuality | No |
+| `list_orders` | Recent orders and status | No |
 
-Every call appears in the **Action log** with a timestamp, its arguments and its result.
+Every call shows in the **Log** tab with time, arguments and result.
 
-## Mock data
+## Impact
 
-16 kitchen items (paneer, doodh, dahi, butter, ghee, cream, atta, maida, chawal, tamatar, pyaaz, aloo, adrak, hari mirch, oil, cheeni) with unit, quantity, reorder level and par. Three suppliers: **Sharma Dairy & Provisions** (pricier, 9 of 10 on time), **Gupta Wholesale Mart** (cheapest, late twice this month), **Patil Fresh Mandi** (vegetables only, punctual). Each has a location; the Suppliers tab maps them with road distance and typical delivery time, which the agent also uses to answer "how fast can it come?". Orders move pending → approved → placed → delivered.
+**~30 minutes** of closing count and phone-call ordering → **under 5 minutes** by voice *(our estimate, not a measured study)*.
+Orders go to whoever turns up on time, not just whoever is cheapest today.
 
-## Run it
+<details>
+<summary><b>Why voice, and why Gemini Live</b></summary>
+
+- Cooks have wet, busy hands at a hot range; speaking a count beats typing it.
+- They think in Hindi or Marathi. A native-audio model understands *"dedh kilo"*, *"khatam"*, *"kanda"* directly, with no translation step.
+- Gemini Live does audio in, audio out, transcripts and function calling in one session, so a correction mid-sentence just works.
+- Low latency: the header badge shows time from releasing the button to the first audio of the reply.
+
+</details>
+
+<details>
+<summary><b>Design decisions</b></summary>
+
+- **Push-to-talk, not always-on.** Kitchens are loud. Automatic voice detection is off; the app marks speech start and end itself.
+- **Pressing while it talks is the interruption.** Audio stops instantly and the cook's correction takes over.
+- **Read-back before every write.** `update_stock` refuses unless the counts were read back and confirmed.
+- **Human approval gate.** `place_order` refuses anything the owner has not approved, in the panel or by voice.
+- **WhatsApp, not robocalls.** Suppliers ignore bot calls; they answer WhatsApp.
+- **Idempotent tools.** An interruption can cancel or repeat a call, so every write is safe to repeat.
+- **Session resumption and context compression** keep a long shift alive across reconnects.
+
+</details>
+
+<details>
+<summary><b>What's real vs. mocked</b></summary>
+
+**Real:** Gemini Live on Vertex AI (project `aifuels-labs`), live voice in and out, function calling, the ticket-gated proxy, the approval gate, the credits meter.
+
+**Mocked:**
+- **WhatsApp sending.** The order message is built and previewed on screen; nothing is sent to a real number.
+- **Kitchen and suppliers.** 16 demo items and 3 made-up suppliers (Sharma, Gupta, Patil) with seeded prices and on-time history.
+- **Storage.** Data lives in your browser (`localStorage`, synced across tabs), so each visitor gets their own demo kitchen. No backend database.
+- **Kitchen noise** is synthetic Web Audio, for demoing in a quiet room.
+
+</details>
+
+<details>
+<summary><b>Run locally</b></summary>
 
 ```bash
 npm install
 GEMINI_API_KEY=your-key npm run dev     # http://localhost:5173
 ```
 
-Open in Chrome, tap **Start shift**, allow the microphone, then hold the button (or Space) and speak. Try:
+That uses the Gemini API directly. For the Vertex AI path, deploy the Worker in `proxy/` to Cloudflare and set the variables below.
 
-1. "Paneer 2 kilo bacha, doodh khatam, tamatar 5 kilo" → it reads back
-2. "Nahi, paneer 3 kilo" → corrected read-back → "haan"
-3. It names what's low and recommends Sharma over Gupta, citing price and on-time record → "haan, draft karo"
-4. Tap **Approve & send on WhatsApp** (or say "haan, bhej do") → WhatsApp preview
-5. "Sharma ka maal aa gaya, late aaya" (or tap **Late**) → punctuality drops, next recommendation changes
+Code map: `src/live.ts` (Live session, tools, prompt) · `src/store.ts` (data, tools, approval gate) · `src/audio.ts` (mic, playback, noise) · `src/main.ts` (UI) · `api/token.ts` (tickets) · `proxy/` (Vertex relay).
 
-**Vertex AI backend (production):** deploy the Worker in `proxy/` to Cloudflare, and give it two secrets: `GCP_SA_KEY` (a service-account JSON with the Vertex AI User role) and `TICKET_SECRET`. Project, region and model are in `proxy/wrangler.toml`. On the web app set `LIVE_BACKEND=vertex`, `LIVE_PROXY_URL` (the Worker URL) and the same `TICKET_SECRET`.
+</details>
 
-**Gemini API backend:** set only `GEMINI_API_KEY` (optionally `LIVE_MODEL`).
+<details>
+<summary><b>Environment variables</b></summary>
 
-## Code map
+**Web app (Vercel)**
 
-- `api/token.ts` — proxy ticket / ephemeral token endpoint
-- `proxy/` — Cloudflare Worker relaying Gemini Live on Vertex AI
-- `src/live.ts` — Gemini Live session, tool declarations, system prompt
-- `src/store.ts` — data, tools, idempotency, approval gate
-- `src/audio.ts` — mic worklet, audio playback, kitchen noise
-- `src/main.ts`, `src/style.css`, `index.html` — the kitchen-tablet UI
+| Variable | Purpose |
+|---|---|
+| `LIVE_BACKEND` | `vertex` (via proxy) or `gemini` (direct, default) |
+| `GEMINI_API_KEY` | Gemini API key, only for the `gemini` backend |
+| `LIVE_PROXY_URL` | URL of the Cloudflare Worker, for `vertex` |
+| `TICKET_SECRET` | Shared secret for signing tickets; same value on the Worker |
+| `LIVE_MODEL` | Optional model override |
 
-## Credits
+**Proxy (Cloudflare Worker)**
 
-Item images: [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) by Microsoft (MIT). Map: [Leaflet](https://leafletjs.com) with © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.
+| Variable | Purpose |
+|---|---|
+| `GCP_SA_KEY` | Secret: service-account JSON with the Vertex AI User role |
+| `TICKET_SECRET` | Secret: same as the web app |
+| `GCP_PROJECT`, `GCP_REGION`, `LIVE_MODEL`, `CREDIT_BUDGET` | Plain settings in `proxy/wrangler.toml` |
+
+</details>
+
+<sub>Item images: [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) by Microsoft (MIT). Map: [Leaflet](https://leafletjs.com) with © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.</sub>
