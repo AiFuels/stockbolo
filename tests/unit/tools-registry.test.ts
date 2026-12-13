@@ -8,19 +8,21 @@ import {
 } from '../../src/domain/tools';
 import { placesDeclarations, placesTools } from '../../src/places-tool';
 import { seed } from '../../shared/seed';
+import { Agent } from '../../src/live';
 
 const root = new URL('../../', import.meta.url);
 const read = (p: string) => readFileSync(new URL(p, root), 'utf8');
 
-// The names declared to Gemini in src/live.ts today (read, not imported: live.ts touches the DOM).
-const liveNames = () => {
-  const src = read('src/live.ts');
-  const block = src.slice(src.indexOf('export const declarations'), src.indexOf('];', src.indexOf('export const declarations')));
-  return [...block.matchAll(/\{\s*name:\s*'([a-z_]+)'/g)].map((m) => m[1] as string);
+// What src/live.ts declares to Gemini: its setup message, built from the registry.
+const liveDeclarations = (state = seed()) => {
+  const agent = new Agent({ status() {}, inText() {}, outText() {}, audio() {}, interrupted() {}, turnDone() {}, toolEvent() {} }, { state: () => state, cafe: () => state.cafe! });
+  return agent.setup().tools[0]!.functionDeclarations;
 };
 
-test('the voice tools are exactly what live.ts declares, plus find_suppliers', () => {
-  assert.deepEqual([...VOICE_TOOLS].sort(), [...liveNames(), 'find_suppliers'].sort());
+test('the voice tools are exactly what live.ts declares (find_suppliers included), straight from the registry', () => {
+  assert.deepEqual(liveDeclarations().map((d) => d.name).sort(), [...VOICE_TOOLS].sort());
+  assert.deepEqual(liveDeclarations(), declarations(seed()));
+  assert.doesNotMatch(read('src/live.ts'), /\bas any\b/);
 });
 
 test('the server Live allowlist, when present, names the same tools', () => {
@@ -40,18 +42,13 @@ const walk = (s: Schema, at: string): void => {
   }
 };
 
-test('declarations are valid Gemini schemas and match the old hand-written ones in shape', () => {
+test('declarations are valid Gemini schemas', () => {
   const ds = declarations(seed());
   assert.equal(ds.length, VOICE_TOOLS.length);
   for (const d of ds) {
     assert.ok(d.description.length > 20, d.name);
     assert.equal(d.parameters.type, 'OBJECT', d.name);
     walk(d.parameters, d.name);
-  }
-  const src = read('src/live.ts');
-  for (const d of ds.filter((x) => x.name !== 'find_suppliers')) {
-    const params = d.parameters as Extract<Schema, { type: 'OBJECT' }>;
-    for (const k of Object.keys(params.properties)) assert.match(src, new RegExp(`name: '${d.name}'[\\s\\S]*?\\b${k}\\b`), `${d.name}.${k}`);
   }
 });
 

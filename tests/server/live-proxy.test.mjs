@@ -2,11 +2,10 @@
 // tickets, Origin, the server-owned setup, bad frames, session limits and close codes.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import path from 'node:path';
 import WebSocket from 'ws';
 import { ALLOWED_TOOLS, sanitizeSetup } from '../../server/live-policy.mjs';
 import { passCode } from '../../server/live-proxy.mjs';
+import { VOICE_TOOLS } from '../../src/domain/tools.ts';
 import { ORIGIN, closeCodeOf, fakeUpstream, forgeTicket, frame, getTicket, rawLive, sleep, startServer } from './helpers.mjs';
 
 const MODEL = 'projects/aifuels-labs/locations/us-central1/publishers/google/models/gemini-live-2.5-flash-native-audio';
@@ -79,11 +78,9 @@ test('setup policy: unknown tools, other tool types and huge prompts are refused
 });
 
 test('the tool allowlist covers every tool the app declares', () => {
-  const names = new Set();
-  const walk = (d) => { for (const f of readdirSync(d)) { const p = path.join(d, f); if (statSync(p).isDirectory()) walk(p); else if (p.endsWith('.ts')) for (const m of readFileSync(p, 'utf8').matchAll(/\{\s*name:\s*'([a-z_]+)',\s*description:/g)) names.add(m[1]); } };
-  walk(new URL('../../src', import.meta.url).pathname);
-  assert.ok(names.size >= 10, `found only ${names.size} declarations`);
-  for (const n of names) assert.ok(ALLOWED_TOOLS.has(n), `${n} is declared in src/ but not allowed in server/live-policy.mjs`);
+  // src/live.ts declares exactly the registry's voice tools (tests/unit/tools-registry.test.ts checks that).
+  assert.ok(VOICE_TOOLS.length >= 10, `found only ${VOICE_TOOLS.length} declarations`);
+  for (const n of VOICE_TOOLS) assert.ok(ALLOWED_TOOLS.has(n), `${n} is declared to Gemini but not allowed in server/live-policy.mjs`);
 });
 
 test('bad frames close only their own socket: RSV2, bad setup JSON, non-JSON and 2 MB', async () => {
