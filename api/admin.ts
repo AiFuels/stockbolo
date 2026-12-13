@@ -1,7 +1,10 @@
 // Super-admin API: every user and organisation. Only emails in ADMIN_EMAILS; everyone else gets 403.
-import { fs, whoIs, isAdmin, sender } from './_lib/accounts.js';
+import { fail, fs, whoIs, isAdmin, sender, type Req, type Res } from './_lib/accounts.js';
 
-export default async function handler(req: any, res: any) {
+type Stamped = { createdAt?: number };
+const newestFirst = (a: Stamped, b: Stamped) => (b.createdAt || 0) - (a.createdAt || 0);
+
+export default async function handler(req: Req, res: Res) {
   const send = sender(res);
   const me = await whoIs(req);
   if (!me) return send(401, { error: 'Sign in with Google first' });
@@ -10,10 +13,10 @@ export default async function handler(req: any, res: any) {
     const db = fs();
     const [users, orgs] = await Promise.all([db.collection('users').get(), db.collection('orgs').get()]);
     send(200, {
-      users: users.docs.map((d) => d.data()).sort((a: any, b: any) => b.createdAt - a.createdAt),
-      orgs: orgs.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a: any, b: any) => b.createdAt - a.createdAt),
+      users: users.docs.map((d) => d.data() as Stamped).sort(newestFirst),
+      orgs: orgs.docs.map((d) => ({ id: d.id, ...(d.data() as Stamped) })).sort(newestFirst),
     });
-  } catch (e: any) {
-    send(500, { error: String(e?.message || e) });
+  } catch (e) {
+    fail(send, e, 'admin', req);
   }
 }
