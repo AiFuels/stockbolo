@@ -1,0 +1,416 @@
+/* A station comes into focus beside its book. Keep these bounds in sync with
+   frameStation in world/camera.ts. Only the contents of the book scroll. */
+.wrap:has(.ledger[open]) :is(.top, .floor > :not(#restaurant)) { visibility: hidden; }
+.ledger {
+  --gutter: clamp(16px, 1.6vw, 26px);
+  --edge: 10px;
+  --radius: 16px;
+  --button: 9px;
+  --tile: 10px;
+  --sign: var(--trim);
+  --foil: var(--frame);
+  --leaf: #fff9e9;
+  --binding: var(--trim);
+  --rule: 1px solid var(--line2);
+  --depth: 0 3px 0 color-mix(in srgb, var(--mint) 62%, black);
+  margin: auto clamp(22px,3vw,58px) auto auto;
+  width: min(54vw,760px);
+  max-width: none;
+  max-height: min(88dvh, 930px);
+  padding: var(--edge);
+  background: var(--binding);
+  color: var(--text);
+  border: 0;
+  border-radius: var(--radius);
+  box-shadow: 0 3px 0 var(--frame), 0 8px 0 var(--trim), 0 24px 52px #140b0580;
+  overflow: hidden;
+  isolation: isolate;
+  font-variant-numeric: tabular-nums;
+  container-type: inline-size;
+}
+.ledger[open] { display: flex; flex-direction: column; }
+.ledger::backdrop {
+  background: linear-gradient(100deg, #2215070a 20%, #24150777);
+}
+.ledger #notice {
+  bottom: calc(var(--edge) + 10px);
+  max-width: 86%;
+  color: var(--foil);
+  background: var(--sign);
+  border: 1px solid var(--foil);
+  border-radius: var(--button);
+}
+.ledger :focus-visible { outline: 3px solid var(--saffron); outline-offset: 2px; }
+.book-head { flex: none; border-radius: calc(var(--radius) - var(--edge)) calc(var(--radius) - var(--edge)) 0 0; overflow: hidden; }
+.signboard {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px var(--gutter);
+  background: var(--sign);
+  color: var(--foil);
+  position: relative;
+}
+.house-mark { width: 58px; height: 58px; flex: none; }
+.book-name { min-width: 0; flex: 1; }
+.book-name span {
+  display: block;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  font: 700 11px/1.3 var(--font);
+  text-transform: uppercase;
+  letter-spacing: .16em;
+}
+.book-name h2 {
+  color: #fff9e6;
+  font: 800 35px/1.12 var(--display);
+  letter-spacing: -.018em;
+  text-transform: none;
+  margin: 2px 0 0;
+}
+.leave {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  background: #0002;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  flex: none;
+}
+.leave svg, .ledger .ic-pic svg { width: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.ledger .leave:focus-visible { outline-color: currentColor; }
+.book-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--panel2);
+  color: var(--muted);
+  font: 600 13px/1.35 var(--font);
+  padding: 12px var(--gutter);
+  gap: 6px 14px;
+  flex-wrap: wrap;
+  border-bottom: var(--rule);
+}
+.book-summary b { font-weight: 800; color: var(--text); }
+.ledger .dash {
+  display: block;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--gutter);
+  background: var(--paper);
+  border-radius: 0 0 calc(var(--radius) - var(--edge)) calc(var(--radius) - var(--edge));
+  scrollbar-color: var(--line2) transparent;
+  scrollbar-width: thin;
+  overflow-wrap: anywhere;
+}
+.ledger :is(.grid,.list,.blk,.ic,.sc2,.ic-nm,.or) { min-width: 0; grid-template-columns: minmax(0,1fr); }
+.ledger .grid { grid-template-columns: repeat(auto-fill,minmax(min(232px,100%),1fr)); }
+.ledger .list { gap: 0; }
+.ledger :is(.ic, .sc2, .tm, .newlink) { border: var(--rule); background: var(--leaf); border-radius: var(--tile); }
+.ledger .ic-pic, .ledger .av {
+  background: var(--panel2);
+  color: var(--muted);
+  border: var(--rule);
+  border-radius: var(--tile);
+  box-shadow: inset 0 2px 4px #2411010c;
+}
+.ledger .ic-pic img { filter: drop-shadow(0 2px 1px #39261027); }
+.ledger .ic-nm :is(b,small) { white-space: normal; overflow-wrap: anywhere; }
+.ledger .ic-nm b { font: 750 17px/1.22 var(--display); }
+.ledger .ic-nm small { font-size: 12.5px; }
+.ledger .ic-act { opacity: 1; flex: none; }
+.ledger .ic-row { margin: -3px 0 -5px; }
+.ledger .ic-q { flex-wrap: wrap; }
+.ledger .ic-q em { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
+.ledger .ic.low { border-color: color-mix(in srgb, var(--chili) 52%, var(--paper)); }
+.ledger .ic.selected, .ledger .ic.edit { outline: 3px solid var(--saffron); outline-offset: 1px; }
+.ledger .ic.edit { grid-column: 1/-1; padding: 18px; }
+.ledger :is(input,select,label,.ed2,.row-actions,.set-row,.invite,.ic-top) { min-width: 0; max-width: 100%; }
+.ledger :is(input,select) { background-color: var(--leaf); border-radius: var(--button); color: var(--text); }
+.ledger .ic.edit :is(input,select) { height: 40px; font-size: 15px; }
+.ledger .ic-bar, .ledger .ic-bar i { border-radius: var(--button); }
+.ledger .ic-bar { height: 7px; }
+.ledger .team-book, .ledger .team-book .list { gap: 14px; }
+.ledger .tm { flex-wrap: wrap; gap: 10px; }
+.ledger .tm .ic-nm { flex: 1 1 148px; }
+.ledger .tm select { margin: 0; }
+.ledger .tm .av { border-radius: 50%; }
+.ledger .role-tag { background: var(--track); color: var(--text); }
+.ledger .sub-h { text-transform: none; color: var(--text); }
+.ledger .row-actions { width: auto; padding: 0; flex-wrap: wrap; gap: 8px; }
+.ledger .ib { width: 36px; height: 36px; border-radius: var(--button); }
+.ledger .btn {
+  min-height: 38px;
+  height: auto;
+  padding: 8px 14px;
+  font-size: 13px;
+  border-radius: var(--button);
+  white-space: normal;
+}
+.ledger .btn:not(.line,.bad) { background: var(--mint); color: white; box-shadow: var(--depth); }
+.ledger .btn.line { border-color: color-mix(in srgb,var(--muted) 65%,transparent); }
+.ledger .btn[data-reject] { color: var(--chili); border-color: currentColor; }
+.ledger :is(.btn,.leave):enabled:hover { filter: brightness(1.14); }
+.ledger .btn.line:hover { background: var(--track); filter: none; }
+.ledger :is(.btn,.leave):enabled:active { transform: translateY(2px); box-shadow: none; }
+.ledger .btn:disabled { opacity: .6; cursor: wait; }
+.ledger .muted { grid-column: 1/-1; margin: 18px auto; text-align: center; font-size: 15px; }
+
+/* Purchasing slips use the ingredient art from the 3D shelf's stock entry. */
+.ledger[data-book=orders] .dash { padding-block: 4px; }
+.ledger .order-slip {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr) auto;
+  grid-template-areas: 'stock supplier total' 'stock supplier action';
+  align-items: center;
+  gap: 8px 16px;
+  background: transparent;
+  border-radius: 0;
+  padding: 21px 0;
+  border: 0;
+}
+.order-slip + .order-slip { border-top: var(--rule); }
+.order-slip .ic-pic { grid-area: stock; width: 62px; height: 62px; }
+.order-slip .ic-pic img { width: 45px; height: 45px; }
+.order-slip .ic-nm { grid-area: supplier; gap: 4px; }
+.ledger .order-slip .ic-nm b { font-size: 19px; }
+.order-slip .or-amt { grid-area: total; text-align: right; font-size: 21px; line-height: 1.15; }
+.order-lines { color: var(--muted); }
+.order-lines span { display: block; }
+.order-lines strong { color: var(--text); white-space: nowrap; }
+.order-action { grid-area: action; justify-self: end; padding-bottom: 3px; }
+.ledger .order-slip:has(.st) .or-amt { font-size: 18px; }
+
+/* Teak frame and the hand-painted enamel inlay from the courtyard till. */
+[data-venue=courtyard] .ledger {
+  --edge: 13px;
+  --radius: 23px;
+  --foil: #ffdb8a;
+  --sign: #0d6055;
+  --paper: #fff4d9;
+  --panel2: #fbe5b7;
+  --binding:
+    repeating-linear-gradient(2deg,transparent 0 3px,#4d190d28 4px,transparent 6px 9px),
+    linear-gradient(120deg,#b36a2c,#793618 32%,#a45720 80%,#7b391c);
+  box-shadow: inset 0 2px 0 #ffd587, inset 0 0 0 3px #e29747, 0 0 0 3px #4a200e,
+              0 7px 0 3px #51210d, 0 25px 58px #26110299;
+}
+[data-venue=courtyard] .book-head { border-bottom: 3px double #be8543; }
+[data-venue=courtyard] .signboard {
+  background:
+    linear-gradient(110deg,#ffffff0c,#081a1b19),
+    repeating-linear-gradient(0deg, transparent 0 4px, #092a2714 5px 6px),
+    var(--sign);
+  box-shadow: inset 0 0 0 2px #542918, inset 0 0 0 4px #efb359, inset 0 -8px 18px #002b2644;
+  text-shadow: 0 2px #073b36;
+}
+[data-venue=courtyard] .signboard::before, [data-venue=courtyard] .signboard::after {
+  content: '';
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  top: 8px;
+  left: 8px;
+  border-radius: 50%;
+  color: #f5bf6b;
+  background: currentColor;
+  box-shadow: 0 1px 1px #47280a, 0 68px currentColor;
+}
+[data-venue=courtyard] .signboard::after { left: auto; right: 8px; }
+[data-venue=courtyard] .house-mark { filter: drop-shadow(0 2px #073b36); }
+[data-venue=courtyard] .leave { background: #743619; box-shadow: inset 0 0 0 2px #b06730, 0 3px 0 #482311; }
+[data-venue=courtyard] .book-summary { border: 0; }
+[data-venue=courtyard] .dash {
+  background: linear-gradient(90deg,#bb803916, transparent 12%, transparent 88%, #bb803916),
+    repeating-linear-gradient(0deg,transparent 0 3px,#c0793010 4px),var(--paper);
+  box-shadow: inset 0 -3px #eca95280, inset 0 1px 12px #a9601e29;
+}
+[data-venue=courtyard] .order-slip + .order-slip { border-top: 2px dashed #dcb174; }
+[data-venue=courtyard] .order-slip .ic-pic { border-radius: 50% 50% 9px 9px; border: 2px solid #dcaa63; }
+[data-venue=courtyard] .ledger :is(.ic,.sc2) { box-shadow: 0 3px #e4bd81; }
+[data-venue=courtyard] .ledger .btn:not(.line,.bad) { box-shadow: inset 0 2px #ffffff2e, 0 3px #08443b; }
+
+/* Board-formed concrete, the cobalt window sign and machine-cut dockets. */
+[data-venue=roastery] .ledger {
+  --edge: 5px;
+  --radius: 5px;
+  --button: 1px;
+  --tile: 1px;
+  --depth: none;
+  --leaf: #fff;
+  --paper: #efeeea;
+  --foil: white;
+  --sign: #193fb8;
+  --binding: #191c21;
+  --rule: 1px solid #a8acae;
+  box-shadow: 6px 7px #11151a, 0 18px 52px #14182660;
+}
+[data-venue=roastery] .ledger::backdrop { background: linear-gradient(95deg,transparent 9%,#0c172860); }
+[data-venue=roastery] .signboard { gap: 18px; }
+[data-venue=roastery] .book-name { padding-left: 19px; border-left: 1px solid #ffffff81; }
+[data-venue=roastery] .book-name h2 { text-transform: uppercase; font-weight: 900; letter-spacing: -.04em; }
+[data-venue=roastery] .leave { background: transparent; border-radius: 0; }
+[data-venue=roastery] :is(.book-name span,.book-summary,.order-slip small,.ledger .btn,.ledger .or-amt,.ledger .ic-q b) { font-family: var(--mono); }
+[data-venue=roastery] .book-summary {
+  background: #202328;
+  color: #eee;
+  font-size: 12px;
+  letter-spacing: -.025em;
+}
+[data-venue=roastery] .book-summary b { color: white; }
+[data-venue=roastery] .ledger .list { gap: 12px; }
+[data-venue=roastery] .ledger[data-book=orders] .dash { padding-block: var(--gutter); }
+[data-venue=roastery] .order-slip {
+  background: white;
+  padding: 17px;
+  border: var(--rule);
+  border-left: 5px solid var(--mint);
+  box-shadow: 0 2px #0001;
+}
+[data-venue=roastery] .order-slip .ic-pic { border: 0; background: none; box-shadow: none; }
+[data-venue=roastery] .ledger .btn { letter-spacing: -.015em; }
+[data-venue=roastery] .ledger .btn[data-reject] { color: var(--text); }
+[data-venue=roastery] .ledger .ic-bar { background: repeating-linear-gradient(90deg,#d0d1d1 0 7px,transparent 7px 9px); }
+
+/* Forest leather binding, gilt rules and linen pages in the coffee lounge. */
+[data-venue=lounge] .ledger {
+  --edge: 16px;
+  --radius: 32px;
+  --button: 30px;
+  --tile: 14px;
+  --depth: none;
+  --sign: #103a30;
+  --binding: linear-gradient(110deg,#1b5341,#0b2f26 66%,#12392f);
+  --foil: #f1d094;
+  --panel2: #f2ebd9;
+  --rule: 1px solid #d6c5a4;
+  box-shadow: inset 0 0 0 5px #12392f, inset 0 0 0 6px #d6b26a, 0 0 0 2px #1a241e,
+              0 5px 0 #03231b, 0 18px 52px #190f09aa;
+}
+[data-venue=lounge] .ledger::backdrop { background: linear-gradient(105deg,#1912060d,#0d221789); }
+[data-venue=lounge] .signboard { background: transparent; padding-block: 10px 21px; }
+[data-venue=lounge] .book-name { text-align: center; padding-right: 18px; }
+[data-venue=lounge] .book-name h2 { font-weight: 500; letter-spacing: .005em; }
+[data-venue=lounge] .book-summary { border-top: 3px double #a47c3b; }
+[data-venue=lounge] .ledger .order-slip .ic-nm b { font-size: 21px; font-weight: 500; }
+[data-venue=lounge] .order-slip .or-amt { font-weight: 500; font-size: 23px; }
+[data-venue=lounge] .ledger .ic-pic { border-radius: 50%; border: 3px double #c9ac73; box-shadow: none; }
+[data-venue=lounge] .order-slip + .order-slip { border-top: 3px double #d6c5a4; }
+[data-venue=lounge] .ledger .btn.line { border-width: 1px; }
+
+/* Chaat cart fascia with a scalloped canvas valance and perforated slips. */
+[data-venue=bazaar] .ledger {
+  --edge: 7px;
+  --radius: 13px;
+  --button: 5px;
+  --tile: 4px;
+  --binding: #006356;
+  --paper: #f8d486;
+  --sign: #ad281c;
+  --foil: #ffe690;
+  --rule: 1px solid #bd813d;
+  --leaf: #fffbdf;
+  box-shadow: 0 0 0 3px #ffc842, 0 0 0 5px #492017, 0 7px 0 5px #492017, 0 24px 48px #2d1605a8;
+}
+[data-venue=bazaar] .signboard { padding-top: 33px; text-shadow: 2px 2px #6f170f; box-shadow: inset 0 -4px #fcbb33; }
+[data-venue=bazaar] .signboard::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 18px;
+  background: repeating-linear-gradient(to right,#fff0ba 0 22px,#078877 22px 44px);
+  mask: radial-gradient(11px 10px at 50% 8px,#000 98%, transparent 100%) 0 0 / 22px 18px repeat-x,
+        linear-gradient(#000 9px,transparent 9px);
+}
+[data-venue=bazaar] .book-name h2 { text-transform: uppercase; color: #fff7bb; font-weight: 900; letter-spacing: .03em; }
+[data-venue=bazaar] .leave { background: #751e10; border-radius: 8px; }
+[data-venue=bazaar] .book-summary { background: #006356; color: #fff; border: 0; }
+[data-venue=bazaar] .book-summary b { color: #ffe78f; }
+[data-venue=bazaar] .ledger[data-book=orders] .dash { padding-block: var(--gutter); }
+[data-venue=bazaar] .ledger .list { gap: 12px; }
+[data-venue=bazaar] .order-slip {
+  background: var(--leaf);
+  padding: 16px 22px;
+  border: none;
+  mask: radial-gradient(6px at 0% 50%, transparent 92%,black) left / 51% 17px repeat-y,
+        radial-gradient(6px at 100% 50%, transparent 92%,black) right / 51% 17px repeat-y;
+}
+[data-venue=bazaar] .order-slip .ic-pic { background: transparent; border-radius: 50%; border: 2px dashed #e1a14c; box-shadow: none; }
+[data-venue=bazaar] .ledger :is(.ic,.sc2,.tm) { border-bottom: 2px dashed #b87939; }
+
+@container (max-width: 545px) {
+  .signboard { gap: 10px; padding-block: 12px; }
+  .house-mark { width: 45px; height: 45px; }
+  .book-name h2 { font-size: 27px; }
+  .book-name span { font-size: 10px; }
+  .book-summary { font-size: 12px; gap: 6px 10px; padding-block: 10px; }
+  .ledger .order-slip { gap: 10px; }
+  .order-slip .ic-pic { width: 48px; height: 48px; }
+  .order-slip .ic-pic img { width: 35px; height: 35px; }
+  .ledger .order-slip .ic-nm b { font-size: 17px; }
+  .ledger .order-slip .btn { padding-inline: 10px; }
+  [data-venue=courtyard] .signboard::before, [data-venue=courtyard] .signboard::after { box-shadow: 0 1px 1px #47280a, 0 48px currentColor; }
+  [data-venue=roastery] .signboard { gap: 10px; }
+  [data-venue=roastery] .book-name { padding-left: 11px; }
+  [data-venue=lounge] .book-name { padding-right: 5px; }
+  [data-venue=lounge] .signboard { padding-block: 6px 14px; }
+}
+@container (max-width: 470px) {
+  .ledger .order-slip {
+    grid-template-columns: auto minmax(0,1fr) auto;
+    grid-template-areas: 'stock supplier supplier' 'total total action';
+    padding-block: 15px;
+    gap: 12px 9px;
+  }
+  .order-slip .ic-nm { gap: 2px; }
+  .order-slip .or-amt { text-align: left; font-size: 19px; }
+  .order-slip .ic-nm small { font-size: 11.5px; }
+  .ledger .order-slip .or-amt { min-width: 0; overflow-wrap: anywhere; white-space: normal; }
+  .order-slip .order-action { max-width: 100%; }
+  .ledger .order-action .row-actions { gap: 6px; }
+  [data-venue=roastery] .order-slip { padding-inline: 10px; }
+  [data-venue=bazaar] .order-slip { padding-inline: 15px; }
+  .ledger[data-book=orders] .book-summary { font-size: 11px; justify-content: space-around; text-align: center; }
+  .ledger[data-book=orders] .book-summary b { display: block; font-size: 14px; }
+  .ledger .tm .row-actions { margin-left: auto; }
+  .ledger .btn { font-size: 13px; min-height: 40px; }
+  .ledger .ib { width: 39px; height: 39px; }
+}
+@container (max-width: 340px) {
+  .ledger .book-summary { font-size: 11px; gap: 6px; }
+  .ledger[data-book=orders] .book-summary { font-size: 10.5px; padding-inline: 4px; }
+  .ledger .signboard { padding-inline: 12px; }
+  .book-name h2 { font-size: 23px; }
+  .ledger .order-slip .btn { padding-inline: 8px; font-size: 12px; }
+  .ledger .order-slip .or-amt { font-size: 17px; }
+  .ledger .team-book .tm { padding: 10px; }
+}
+@media (max-width: 959px) {
+  .ledger {
+    margin: auto auto max(18px,env(safe-area-inset-bottom));
+    width: min(94vw,690px);
+    max-height: 60dvh;
+    --gutter: 14px;
+  }
+  .ledger:has(.edit, input:focus) { max-height: 90dvh; }
+  .ledger.ledger::backdrop { background: linear-gradient(#170d0306 10%,#1f0e0588); }
+  .ledger :is(.edit input, input, select) { font-size: 16px; }
+  [data-venue=courtyard] .ledger { --edge: 9px; }
+  [data-venue=lounge] .ledger { --edge: 10px; --radius: 24px; }
+}
+@media (max-height: 610px) {
+  .ledger { max-height: calc(100dvh - 36px); margin-block: auto; }
+  .ledger .signboard { padding-block: 7px; }
+  .ledger .house-mark { width: 38px; height: 38px; }
+  .ledger .book-name h2 { font-size: 22px; margin: 0; }
+  .ledger .signboard::before, .ledger .signboard::after { display: none; }
+  .ledger .book-summary { padding-block: 6px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ledger.arriving[open] { animation: open-book .24s .08s ease-out backwards; }
+  .ledger.arriving::backdrop { animation: soften .25s ease-out backwards; }
+  @keyframes soften { from { opacity: 0; } }
+  @keyframes open-book { from { opacity: 0; transform: translateY(16px) scale(.985); } }
+}

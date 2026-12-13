@@ -186,11 +186,11 @@ export function createCafe(canvas: HTMLCanvasElement, tooltip: HTMLElement, even
   }
   const view = viewCamera(canvas, select);
   let hovered: T.Object3D | undefined;
+  function glow(node: T.Object3D, color: number) {
+    if (node instanceof T.Mesh) node.material.emissive.setHex(color);
+  }
   function highlight(target?: T.Object3D) {
     if (target === hovered) return;
-    const glow = (node: T.Object3D, color: number) => {
-      if (node instanceof T.Mesh) node.material.emissive.setHex(color);
-    };
     hovered?.traverse(node => glow(node, 0));
     hovered = target;
     if (target?.userData.action !== 'walk') target?.traverse(node => glow(node, 0x362106));
@@ -208,6 +208,9 @@ export function createCafe(canvas: HTMLCanvasElement, tooltip: HTMLElement, even
     canvas.addEventListener(event, clearHover);
   }
 
+  let paused = false;
+  let pauseAt = Infinity;
+  let needsFrame = true;
   let maxRatio = low ? 1 : 1.7;
   const fit = () => {
     const { clientWidth: width, clientHeight: height } = canvas;
@@ -215,6 +218,7 @@ export function createCafe(canvas: HTMLCanvasElement, tooltip: HTMLElement, even
     renderer.setPixelRatio(Math.min(devicePixelRatio, maxRatio, Math.sqrt((low ? 1200000 : 3000000) / (width*height))));
     renderer.setSize(width,height,false);
     view.resize(width,height);
+    needsFrame = true;
   };
   const resize = new ResizeObserver(fit);
   resize.observe(canvas);
@@ -242,10 +246,8 @@ export function createCafe(canvas: HTMLCanvasElement, tooltip: HTMLElement, even
   const visibility = new IntersectionObserver(([e]) => { onScreen = e.isIntersecting; });
   visibility.observe(canvas);
   let last = 0;
-  let paused = false;
-  let pauseAt = Infinity;
   function frame(now: number) {
-    if (document.hidden || !onScreen || paused && now > pauseAt) { last = now; sampleStart = 0; return; }
+    if (document.hidden || !onScreen || paused && !needsFrame && now > pauseAt) { last = now; sampleStart = 0; return; }
     if (now-last < 1000/(low ? 30 : 60)-1) return;
     // Measure real frame rate over 2-second windows (first few only) and degrade when it's too low.
     if (checks < 4) {
@@ -260,7 +262,8 @@ export function createCafe(canvas: HTMLCanvasElement, tooltip: HTMLElement, even
     const dt = Math.min((now-last)/1000,.1);
     last = now;
     elapsed += dt;
-    view.update(dt, reduced.matches);
+    const settled = paused && (reduced.matches || now >= pauseAt);
+    view.update(dt, reduced.matches || settled);
     people.update(elapsed, reduced.matches);
     kitchen.update(elapsed, reduced.matches);
     garden?.(elapsed, reduced.matches);
@@ -284,6 +287,7 @@ export function createCafe(canvas: HTMLCanvasElement, tooltip: HTMLElement, even
       pointer = null;
     }
     renderer.render(scene,view.camera);
+    needsFrame = paused && !settled;
   }
   return {
     start: () => renderer.setAnimationLoop(frame),
@@ -294,13 +298,20 @@ export function createCafe(canvas: HTMLCanvasElement, tooltip: HTMLElement, even
       resize.disconnect();
       renderer.dispose();
     },
-    sync(items: Ingredient[], incoming: number, station: string, receipt: boolean) {
+    sync(items: Ingredient[], incoming: number, station: string, receipt: boolean, item = '') {
       clearHover();
       if (stock !== items) restock(items);
+      // A stock item may appear both in a shelf bay and in a produce bin.
+      pantry.traverse(slot => {
+        const action = slot.userData.action;
+        if (!action?.startsWith('item:')) return;
+        slot.traverse(node => glow(node, item && action === 'item:' + item ? 0x8a4a0d : 0));
+      });
       incomingCount = incoming;
       kitchen.setOrders(incoming);
       view.focus(station,receipt);
       paused = station !== 'overview';
+      needsFrame = true;
       pauseAt = performance.now()+620;
       if (receipt) people.receive();
     },
