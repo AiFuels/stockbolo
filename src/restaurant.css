@@ -38,7 +38,32 @@
   aspect-ratio: 1672 / 941;
   pointer-events: none;
 }
-.scenery img { display: block; width: 100%; }
+.scenery img {
+  display: block;
+  width: 100%;
+  filter: saturate(.78) brightness(.95);
+}
+.scenery[data-view="inventory"] { transform-origin: 17% 40%; }
+.scenery[data-view="suppliers"] { transform-origin: 83% 40%; }
+.scenery.close-up { transform: translate(-50%, -50%) scale(1.28); }
+
+/* A pool of light follows the active station without dimming its sign. */
+.village:has(#station-inventory:is(:hover, :focus-visible)) { --spot: 17% 42%; }
+.village:has(#station-orders:is(:hover, :focus-visible)) { --spot: 49% 51%; }
+.village:has(#station-suppliers:is(:hover, :focus-visible)) { --spot: 83% 42%; }
+.village::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: radial-gradient(ellipse 26% 44% at var(--spot, center), #ffd47817, transparent 58%, #23100650);
+  opacity: 0;
+}
+@media (hover: hover) {
+  .village:has(.station:hover)::before { opacity: 1; }
+}
+.village:has(.station:focus-visible)::before { opacity: 1; }
 .steam {
   position: absolute;
   left: 54%;
@@ -56,7 +81,9 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(#24100388, transparent 21%, transparent 76%, #24100388);
+  background:
+    radial-gradient(ellipse at 50% 43%, transparent 45%, #260e0266 100%),
+    linear-gradient(#24100388, transparent 21%, transparent 72%, #24100399);
 }
 .wrap:has(.floor) .top {
   position: fixed;
@@ -237,6 +264,15 @@
     35% { opacity: .5; }
     to { transform: translate(-40%, -260%) scale(1.8); opacity: 0; }
   }
-  .ledger[open] { animation: enter-ledger .2s ease-out; }
+  .village::before { transition: opacity .2s; }
+  .move-in { animation: approach .45s ease-in-out; }
+  .pull-back { animation: approach .35s ease-in-out reverse; }
+  @keyframes approach {
+    from { transform: translate(-50%, -50%); }
+    to { transform: translate(-50%, -50%) scale(1.28); }
+  }
+  .ledger.arriving[open] { animation: enter-ledger .22s .2s ease-out backwards; }
+  .ledger.arriving::backdrop { animation: soften .28s .14s backwards; }
+  @keyframes soften { from { background: transparent; backdrop-filter: none; } }
   @keyframes enter-ledger { from { opacity: 0; transform: translateY(14px); } }
 }

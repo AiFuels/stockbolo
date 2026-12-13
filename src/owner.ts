@@ -189,18 +189,28 @@ function render() {
   if (tab === 'suppliers') body = `<section class="blk"><div class="blk-h"><h2>Suppliers</h2><span class="hint">Ranked by on-time deliveries</span></div>
       <div class="grid">${sups.map(supCard).join('') || '<p class="muted">No suppliers yet.</p>'}</div></section>`;
   const oldFloor = main.querySelector('.floor');
+  const entering = oldFloor && !main.querySelector('dialog') && body;
+  const leaving = oldFloor && main.querySelector('dialog') && !body;
   const offset = oldFloor?.scrollLeft;
   const scroll = main.querySelector('.dash')?.scrollTop;
   main.innerHTML = floor;
   const viewport = main.querySelector('.floor')!;
   viewport.scrollLeft = offset ?? (viewport.scrollWidth - viewport.clientWidth) / 2;
+  const camera = viewport.querySelector<HTMLElement>('.scenery')!;
+  camera.dataset.view = body ? tab : previousStation;
+  if (leaving) camera.classList.add('pull-back');
   if (!body) return;
+  camera.classList.add('close-up');
+  if (entering) camera.classList.add('move-in');
   // Center the selected room behind its ledger on narrow screens.
   const station = document.getElementById('station-' + tab)!;
-  viewport.scrollLeft = station.offsetLeft + (station.offsetWidth - viewport.clientWidth) / 2;
+  viewport.scrollTo({
+    left: station.offsetLeft + (station.offsetWidth - viewport.clientWidth) / 2,
+    behavior: entering && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'instant',
+  });
 
   const dialog = document.createElement('dialog');
-  dialog.className = 'ledger';
+  dialog.className = entering ? 'ledger arriving' : 'ledger';
   dialog.setAttribute('aria-labelledby', 'stationTitle');
   dialog.innerHTML = `<div class="dash">${body}</div>
     <button class="leave" aria-label="Back to restaurant" autofocus>×</button>`;
