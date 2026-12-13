@@ -21,7 +21,7 @@ export async function api(path: string, init: RequestInit = {}) {
 // Resolves once the user is signed in. Renders the Google button into `mount` if needed.
 export async function signIn(mount: HTMLElement): Promise<void> {
   if (token() && tokenValid(token())) return;
-  const { googleClientId } = await fetch('/api/config').then((r) => r.json());
+  const { googleClientId } = await fetch('/api/config?v=2', { cache: 'no-store' }).then((r) => r.json());
   if (!googleClientId) { mount.innerHTML = '<p class="acc-err">Google sign-in is not configured on this server yet.</p>'; return new Promise(() => {}); }
   await new Promise<void>((ok, bad) => {
     if ((window as any).google?.accounts) return ok();
