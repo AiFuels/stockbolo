@@ -41,6 +41,7 @@
           </button>
         </div>
         <div class="keyhint">Hold the button, or hold <kbd>Space</kbd>. Speak in Hindi, Marathi or Hinglish.</div>
+        <div class="asks" id="asks"></div>
         <div class="transcript" id="transcript">
           <div class="empty">
             <p>Try saying</p>
@@ -52,8 +53,9 @@
       </section>
 
       <section class="panel stock">
-        <div class="panel-h"><h2>Stock</h2><span class="hint" id="stockMeta"></span></div>
+        <div class="panel-h"><h2>Stock</h2><div class="sh-right"><span class="hint" id="stockMeta"></span><div class="seg" id="viewSwitch"><button data-view="list" class="on">List</button><button data-view="cards">Cards</button></div></div></div>
         <div class="stock-list" id="stockList"></div>
+        <div class="stock-cards" id="stockCards"></div>
         <div class="ticker" id="ticker"></div>
       </section>
 

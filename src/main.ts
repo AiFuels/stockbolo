@@ -168,6 +168,33 @@ requestAnimationFrame(draw);
 
 // ---------------- rendering ----------------
 const prevQty = new Map<string, number>();
+// How each item is actually kept in the store room: one icon per pack, filled to how full it is.
+const PACKS: Record<string, [number, string]> = {
+  paneer: [1, '1 kg block'], doodh: [5, '5 L can'], dahi: [2, '2 kg tub'], butter: [1, '1 kg pack'], ghee: [1, '1 kg tin'],
+  cream: [1, '1 L pack'], atta: [10, '10 kg bag'], maida: [5, '5 kg bag'], chawal: [10, '10 kg bag'], tamatar: [5, '5 kg crate'],
+  pyaaz: [5, '5 kg sack'], aloo: [5, '5 kg sack'], adrak: [0.5, '½ kg bag'], mirchi: [0.5, '½ kg bag'], tel: [5, '5 L tin'], cheeni: [5, '5 kg bag'],
+};
+let stockView: 'list' | 'cards' = (localStorage.getItem('bhandar-view') as any) || 'list';
+function applyView() {
+  document.querySelectorAll('#viewSwitch button').forEach((b) => b.classList.toggle('on', (b as HTMLElement).dataset.view === stockView));
+  $('stockList').style.display = stockView === 'list' ? '' : 'none';
+  $('stockCards').style.display = stockView === 'cards' ? '' : 'none';
+}
+$('viewSwitch').addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest('button'); if (!b) return;
+  stockView = b.dataset.view as any; localStorage.setItem('bhandar-view', stockView); applyView();
+});
+function renderPacks(el: HTMLElement, i: Item) {
+  const [size] = PACKS[i.id] || [1, ''];
+  const n = Math.min(10, Math.max(1, Math.ceil(Math.max(i.par, i.qty) / size)));
+  if (el.children.length !== n) el.innerHTML = Array.from({ length: n }, () => `<span class="slot"><img class="base" src="/items/${i.id}.png" alt=""><img class="full" src="/items/${i.id}.png" alt=""></span>`).join('');
+  [...el.children].forEach((sl, k) => {
+    const f = Math.max(0, Math.min(1, i.qty / size - k));
+    (sl.querySelector('.full') as HTMLElement).style.clipPath = `inset(${Math.round((1 - f) * 100)}% 0 0 0)`;
+    sl.classList.toggle('part', f > 0 && f < 1);
+  });
+}
+
 function renderStock(s: State) {
   const low = s.items.filter(isLow).length;
   $('stockMeta').innerHTML = `${s.items.length} items · <b class="${low ? 'bad' : ''}">${low} low</b>`;
@@ -182,7 +209,27 @@ function renderStock(s: State) {
         <div class="chip"></div>
       </div>`).join('');
   }
+  const cardsEl = $('stockCards');
+  if (!cardsEl.children.length) {
+    cardsEl.innerHTML = s.items.map((i) => `
+      <div class="scard" id="card-${i.id}">
+        <div class="sc-top"><img src="/items/${i.id}.png" alt=""><div class="nm"><b>${esc(i.name)}</b><small>${esc(i.hi)}</small></div><div class="chip"></div></div>
+        <div class="qty"><span class="n"></span><small>${esc(i.unit)}</small></div>
+        <div class="packs"></div>
+        <div class="sc-foot"><span>${esc((PACKS[i.id] || [0, ''])[1])} each</span><span>reorder at ${i.reorder} ${esc(i.unit)}</span></div>
+      </div>`).join('');
+  }
   for (const i of s.items) {
+    const card = $(`card-${i.id}`);
+    if (card) {
+      const before = prevQty.get(i.id);
+      card.classList.toggle('low', isLow(i)); card.classList.toggle('zero', i.qty === 0);
+      card.querySelector('.chip')!.textContent = i.qty === 0 ? 'Out' : isLow(i) ? 'Low' : 'OK';
+      const n = card.querySelector('.n') as HTMLElement;
+      if (before === undefined) n.textContent = String(i.qty);
+      else if (before !== i.qty) { countUp(n, before, i.qty); card.classList.remove('flash', 'up', 'down'); void card.offsetWidth; card.classList.add('flash', i.qty > before ? 'up' : 'down'); if (stockView === 'cards') card.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+      renderPacks(card.querySelector('.packs') as HTMLElement, i);
+    }
     const row = $(`row-${i.id}`); if (!row) continue;
     const before = prevQty.get(i.id);
     const pct = Math.min(100, (i.qty / i.par) * 100);
@@ -194,7 +241,7 @@ function renderStock(s: State) {
     else if (before !== i.qty) {
       countUp(n, before, i.qty);
       row.classList.remove('flash', 'up', 'down'); void row.offsetWidth; row.classList.add('flash', i.qty > before ? 'up' : 'down');
-      row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      if (stockView === 'list') row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     }
     prevQty.set(i.id, i.qty);
   }
@@ -361,11 +408,27 @@ $('noise').addEventListener('click', () => {
   b.setAttribute('aria-pressed', String(on)); on ? noise.start() : noise.stop();
   document.body.classList.toggle('noisy', on);
 });
-$('reset').addEventListener('click', () => { if (confirm('Reset stock, orders and supplier records to the starting demo data?')) { prevQty.clear(); $('stockList').innerHTML = ''; resetDemo(); tEl.innerHTML = ''; cur = null; sysNote('Demo kitchen reset'); } });
+$('reset').addEventListener('click', () => { if (confirm('Reset stock, orders and supplier records to the starting demo data?')) { prevQty.clear(); $('stockList').innerHTML = ''; $('stockCards').innerHTML = ''; resetDemo(); tEl.innerHTML = ''; cur = null; sysNote('Demo kitchen reset'); } });
 let toastT = 0;
 function toast(msg: string, kind = '') {
   const t = $('toast'); t.textContent = msg; t.className = `toast show ${kind}`;
   clearTimeout(toastT); toastT = window.setTimeout(() => t.classList.remove('show'), 3200);
 }
+// Things to ask: tap one to send it as text (handy for demos); speaking it works the same.
+const ASKS = [
+  'Paneer kitna bacha hai?', 'Kya kya kam hai?', 'Sabse fast supplier kaun hai?', 'Gupta se kyun nahi?',
+  'Ghee kahan se mangaye?', 'Kaunse orders pending hain?', 'Sharma ka maal kitni der mein aayega?',
+  'Atta 8 kilo bacha hai', 'Kal subah ke liye kya order karein?', 'Sharma ka maal aa gaya, time pe',
+];
+$('asks').innerHTML = `<span>Ask</span>` + ASKS.map((q) => `<button>${esc(q)}</button>`).join('');
+$('asks').addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest('button'); if (!b) return;
+  if (!agent.connected) { toast('Start the shift first', 'bad'); return; }
+  speaker?.stop(); cur = null; say('cook', b.textContent!); cur = null;
+  releasedAt = performance.now(); waitingFirstAudio = true;
+  agent.note(b.textContent!);
+});
+
 applyMode();
+applyView();
 (window as any).bhandar = { tools, getState, agent };
