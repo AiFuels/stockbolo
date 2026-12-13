@@ -1,3 +1,5 @@
+import { layouts } from './layout';
+import type { Venue } from './themes';
 import type { Group } from 'three';
 import { ball, box, cyl, group, tag } from './kit';
 
@@ -65,14 +67,48 @@ function crate(parent: Group, full: number, name: string) {
   }
 }
 
-export function buildPantry(parent: Group, items: Ingredient[]) {
-  const shelves = group(parent, -5.6, 0, -3.57);
+function packageStock(parent: Group, venue: Venue, x: number, index: number, fill: number) {
+  const height = .19 + .29*fill;
+  if (venue === 'roastery') {
+    // Flat-bottomed coffee bags with a folded seal and batch label.
+    const paper = ['#224abd', '#c99556', '#efe6da', '#303137'][index%4];
+    box(parent, paper, x,height/2,0,.267,height,.234,.024);
+    box(parent, paper, x,height+.03,0,.28,.07,.09);
+    box(parent, '#f5cd6a', x,height*.5,.123,.171,height*.46,.014);
+    box(parent, '#20222f', x,height*.54,.134,.11,.021,.008);
+  } else if (venue === 'lounge') {
+    const enamel = ['#0e4b3a','#ffefcf','#763d24'][index%3];
+    cyl(parent, enamel, x,height/2,0,.138,.138,height);
+    cyl(parent, '#efbc66', x,height+.035,0,.144,.144,.067);
+    ball(parent, '#edb451', x,height*.49,.132,.064,.081,.014);
+  } else jar(parent, x, colors[index%colors.length], fill);
+}
+
+export function buildPantry(parent: Group, items: Ingredient[], venue: Venue) {
+  const [x,z,width,height] = layouts[venue].shelves;
+  const shelves = group(parent,x,0,z);
+  shelves.scale.set(width/4.22,height/2.98,venue === 'courtyard' ? 1 : .82);
   tag(shelves, 'inventory', 'Pantry shelves');
-  box(shelves, dark, 0, 1.46, -.31, 4.13, 2.89, .11);
-  for (const x of [-2.05, -1.03, 0, 1.03, 2.05]) box(shelves, board, x, 1.46, 0, .086, 2.92, .77);
+  const cafe = venue === 'roastery';
+  const lounge = venue === 'lounge';
+  const market = venue === 'bazaar';
+  const plank = cafe ? '#d4b690' : lounge ? '#623722' : market ? '#179187' : board;
+  const edge = cafe ? '#2a2b2d' : lounge ? '#eeb867' : market ? '#ffe584' : '#e8a954';
+  if (cafe) {
+    for (const x of [-2,0,2]) {
+      for (const z of [-.3,.3]) box(shelves, edge, x,1.47,z,.053,2.94,.053);
+    }
+  } else {
+    box(shelves, lounge ? '#351e1a' : dark, 0, 1.46, -.31, 4.13, 2.89, .11);
+    for (const x of [-2.05,-1.03,0,1.03,2.05]) {
+      box(shelves, plank, x,1.46,0,.086,2.92,.77);
+      if (lounge) cyl(shelves, edge, x,1.46,.4,.035,.035,2.92);
+    }
+  }
   for (let row = 0; row <= 4; row++) {
-    box(shelves, board, 0,.11+row*.71,0,4.22,.112,.8);
-    box(shelves, '#e8a954', 0,.13+row*.71,.4,4.21,.032,.024);
+    box(shelves, plank, 0,.11+row*.71,0,4.22,.112,.8);
+    box(shelves, edge, 0,.13+row*.71,.4,4.21,.032,.024);
+    if (market && row < 4) box(shelves, '#ef5d26', 0,.235+row*.71,.37,4.2,.09,.05);
   }
 
   // Sixteen bays. When a catalogue outgrows the shelves, each bay shows
@@ -92,9 +128,12 @@ export function buildPantry(parent: Group, items: Ingredient[]) {
     const alert = entries.some(i => i.stock <= i.reorder);
     box(bay, alert ? '#f0612b' : '#ffe6a9', 0,-.057,.32,.31,.095,.038);
     const count = Math.ceil(fill*3);
-    for (let j=0; j<count; j++) jar(bay, (j-(count-1)/2)*.305, colors[index%colors.length], fill);
-    if (index < 6) {
-      const bin = group(parent, -6.95+(index%3)*1.31, 0, -2.12 + Math.floor(index/3)*1.2);
+    for (let j=0; j<count; j++) packageStock(bay, venue, (j-(count-1)/2)*.305, index, fill);
+    if (index < 6 && (market || venue === 'courtyard')) {
+      const bin = market
+        ? group(parent, -7.05+(index%3)*1.2, 0, -1.67 + Math.floor(index/3)*.86)
+        : group(parent, -6.95+(index%3)*1.31, 0, -2.12 + Math.floor(index/3)*1.2);
+      if (market) bin.scale.setScalar(.84);
       tag(bin, action, label);
       bin.rotation.y = -.1 + index*.048;
       crate(bin, fill, entries.length === 1 ? item.name : '');

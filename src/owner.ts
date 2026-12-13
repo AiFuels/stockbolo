@@ -1,5 +1,5 @@
 // Owner dashboard (/owner): inventory, suppliers and orders for the signed-in owner's café.
-import { themes } from './world/themes';
+import { themes, isVenue, type Venue } from './world/themes';
 import type { createCafe } from './cafe';
 import { signIn, signOut, api, esc, when, returning } from './gauth';
 
@@ -240,7 +240,6 @@ function mountFloor(org: string) {
     'Reset view': 'M4 10V4h6M14 4h6v6M20 14v6h-6M10 20H4v-6M10 12h4M12 10v4',
     'Evening': 'M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z',
     'How to play': 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM9.5 9a2.5 2.5 0 1 1 4 2l-1.5 1.5v.5M12 16.5h.01',
-    'Themes': 'M12 3a9 9 0 1 0 0 18c4 0-1-6 4-6h2c5 0 4-12-6-12ZM7 12h.1M10 8h.1M15 8h.1M18 11h.1',
     'Simple view': 'M4 5h16v14H4zM4 9h16M9 9v10',
   };
   main.innerHTML = `<div class="floor">
@@ -249,58 +248,85 @@ function mountFloor(org: string) {
     <div class="camera" role="group" aria-label="View controls">${Object.entries(icons).map(([label,path]) =>
       `<button title="${label}" aria-label="${label}"><svg viewBox="0 0 24 24"><path d="${path}"/></svg></button>`).join('')}
     </div>
+    <button id="venue" title="Themes" aria-haspopup="dialog" aria-controls="themes" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10 5 4h14l2 6M4 13v7h16v-7M9 20v-6h6v6M3 10a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0M9 10l1-6m5 6-1-6"/></svg>
+      <span></span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+    </button>
     <div id="guide" hidden>
       <b>Explore your café</b>
-      <p>Pick a jar to check stock, the register to review orders, or the driver to receive a delivery.</p>
-      <p>Tap the floor to call the cat. Try the bell, stove and lanterns, too.</p>
+      <p>Pick an item on a shelf to check stock, the register to review orders, or the driver to receive a delivery.</p>
+      <p>Tap the floor to call the cat. Try the bell, equipment and lights, too.</p>
       <p class="mouse-help">Drag to rotate. Shift-drag to move. Scroll to zoom.</p>
       <p class="touch-help">Pinch to zoom. Pan with two fingers or swipe in portrait. Use the arrows to rotate.</p>
     </div>
-    <div id="themes" hidden>${Object.entries(themes).map(([id,style]) =>
-      `<button data-theme="${id}"><span>${style.colors.map(c => `<i style="background:${c}"></i>`).join('')}</span>${style.name}</button>`).join('')}
-    </div>
+    <dialog id="themes" aria-labelledby="theme-title">
+      <div class="chooser">
+        <div class="chooser-head"><h2 id="theme-title">Restaurant themes</h2><button aria-label="Close themes">×</button></div>
+        <div class="venues">${Object.entries(themes).map(([id,style]) =>
+          `<button data-theme="${id}">
+            <img width="448" height="252" src="/venues/${id}.webp" alt="">
+            <strong>${style.name}</strong><small>${style.description}</small>
+          </button>`).join('')}
+        </div>
+      </div>
+    </dialog>
     <a href="#orders" class="spend"></a>
     <nav class="stations" aria-label="Restaurant stations"></nav>
     <div class="floor-status" role="status">Setting the tables…</div>
   </div>`;
   const status = main.querySelector<HTMLElement>('.floor-status')!;
-  const palette = document.getElementById('themes')!;
+  const picker = main.querySelector<HTMLDialogElement>('#themes')!;
+  const trigger = main.querySelector<HTMLButtonElement>('#venue')!;
   const button = (name: string) => main.querySelector<HTMLButtonElement>(`button[title="${name}"]`)!;
   const key = 'stockbolo:theme:' + org;
-  const choose = (theme: string) => {
+  const choose = (theme: Venue) => {
     game?.style(theme);
-    palette.querySelectorAll<HTMLElement>('[data-theme]').forEach(b => b.setAttribute('aria-pressed',String(b.dataset.theme === theme)));
-    palette.hidden = true;
+    document.body.dataset.venue = theme;
+    trigger.querySelector('span')!.textContent = themes[theme].name;
+    trigger.setAttribute('aria-label', 'Change restaurant theme, currently ' + themes[theme].name);
+    trigger.hidden = false;
+    picker.querySelectorAll<HTMLElement>('[data-theme]').forEach(b => b.setAttribute('aria-pressed',String(b.dataset.theme === theme)));
+    picker.close();
   };
   const guide = document.getElementById('guide')!;
-  const toggleThemes = () => {
+  const showThemes = () => {
     guide.hidden = true;
-    palette.hidden = !palette.hidden;
+    picker.showModal();
+    picker.querySelector<HTMLButtonElement>('[aria-pressed=true]')?.focus();
   };
-  button('How to play').onclick = () => {
-    palette.hidden = true;
-    guide.hidden = !guide.hidden;
-  };
-  palette.querySelectorAll<HTMLButtonElement>('[data-theme]').forEach(b => b.onclick = () => {
-    choose(b.dataset.theme!);
-    try { localStorage.setItem(key,b.dataset.theme!); } catch { /* private browsing */ }
+  button('How to play').onclick = () => guide.hidden = !guide.hidden;
+  picker.querySelector<HTMLButtonElement>('.chooser-head button')!.onclick = () => picker.close();
+  picker.onclick = event => { if (event.target === picker) picker.close(); };
+  picker.querySelectorAll<HTMLButtonElement>('[data-theme]').forEach(b => b.onclick = () => {
+    const theme = b.dataset.theme ?? null;
+    if (!isVenue(theme)) return;
+    clearTimeout(toastTimer);
+    document.getElementById('notice')!.hidden = true;
+    try { choose(theme); } catch (error) { console.error(error); fallback(); return; }
+    try { localStorage.setItem(key,theme); } catch { /* private browsing */ }
   });
-  document.addEventListener('keydown', event => { if (event.key === 'Escape') palette.hidden = guide.hidden = true; });
+  document.addEventListener('keydown', event => { if (event.key === 'Escape') guide.hidden = true; });
   main.addEventListener('pointerdown', e => {
     if (!(e.target as Element).closest('#guide, button[title="How to play"]')) guide.hidden = true;
-    if (!(e.target as Element).closest('#themes, button[title="Themes"]')) palette.hidden = true;
   });
   const canvas = document.getElementById('restaurant') as HTMLCanvasElement;
+  let saved: string | null = null;
+  try { saved = localStorage.getItem(key); } catch { /* private browsing */ }
+  const initial = isVenue(saved) ? saved : 'courtyard';
+  trigger.onclick = showThemes;
   const tier = gpuTier();
   const fallback = (why = '3D is turned off on this device') => {
-    game?.stop?.();
+    game?.stop();
     game = undefined;
     main.querySelector('.floor')!.classList.add('flat');
     status.hidden = false;
     status.innerHTML = `${why}. Use the stations below to manage your café.${tier !== 'none' || why.startsWith('3D is turned off') ? ' <button class="link" id="try3d">Show 3D</button>' : ''}`;
     document.getElementById('try3d')?.addEventListener('click', () => { try { localStorage.removeItem('stockbolo:3d'); } catch {} location.reload(); });
     main.querySelector<HTMLElement>('.camera')!.hidden = true;
-    palette.hidden = guide.hidden = true;
+    guide.hidden = true;
+    document.getElementById('tip')!.hidden = true;
+    const current = document.body.dataset.venue ?? null;
+    choose(isVenue(current) ? current : initial);
   };
   canvas.addEventListener('webglcontextlost', () => fallback('3D stopped on this device'));
   canvas.addEventListener('webglcontextrestored', () => location.reload());
@@ -318,7 +344,7 @@ function mountFloor(org: string) {
       lighting: evening => button('Evening').setAttribute('aria-pressed',String(evening)),
       tooSlow: () => fallback('3D was too slow on this device'),
       navigate(action) {
-        if (action === 'theme') return toggleThemes();
+        if (action === 'theme') return showThemes();
         if (action.startsWith('item:')) {
           showItem = action.slice(5);
           location.hash = 'inventory';
@@ -328,17 +354,15 @@ function mountFloor(org: string) {
         } else location.hash = action;
       },
     }, tier);
-    let saved: string | null = null;
-    try { saved = localStorage.getItem(key); } catch { /* private browsing */ }
-    choose(saved && Object.hasOwn(themes,saved) ? saved : 'courtyard');
+    choose(initial);
     button('Rotate left').onclick = () => game?.orbit(-.34,0);
     button('Rotate right').onclick = () => game?.orbit(.34,0);
     button('Zoom in').onclick = () => game?.zoom(1.24);
     button('Zoom out').onclick = () => game?.zoom(1/1.24);
     button('Reset view').onclick = () => game?.reset();
-    button('Themes').onclick = toggleThemes;
     button('Evening').onclick = () => game?.timeOfDay();
     game.sync(D.items,D.orders.filter(o => o.status === 'approved').length,tab,false);
+    game.start();
     status.hidden = true;
   }).catch(error => { console.error(error); fallback('This device can’t show the 3D café'); });
 }
@@ -396,7 +420,7 @@ function render(receipt?: string) {
     { key: 'suppliers', label: 'Suppliers', detail: `${D.suppliers.length} listed`, alert: 0 },
     { key: 'team', label: 'Team', detail: T ? `${T.members.length} ${T.members.length === 1 ? 'person' : 'people'}` : ROLE_LABEL[ME?.role] || 'Members', alert: 0 },
   ];
-  main.querySelector('.spend')!.innerHTML = `Approved spend <b>${rs(spend)}</b>`;
+  main.querySelector('.spend')!.innerHTML = `<span>Approved </span>spend <b>${rs(spend)}</b>`;
   const nav = main.querySelector('.stations')!;
   nav.innerHTML = stations.map(({key,label,detail,alert}) =>
     `<a class="station" href="#${key}" id="station-${key}" aria-haspopup="dialog">
@@ -417,7 +441,7 @@ function render(receipt?: string) {
     if (!T) { body = '<section class="blk"><div class="blk-h"><h2>Team</h2></div><p class="muted">Loading the team…</p></section>'; loadTeam(); }
     else body = teamBody();
   }
-  const oldDialog = main.querySelector('dialog');
+  const oldDialog = main.querySelector('dialog.ledger');
   const scroll = oldDialog?.querySelector('.dash')?.scrollTop;
   oldDialog?.remove();
   game?.sync(D.items, incoming.length, tab, !!receipt);

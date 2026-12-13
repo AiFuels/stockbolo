@@ -23,9 +23,10 @@ export function group(parent: Parent, x = 0, y = 0, z = 0) {
   return node;
 }
 
-export function tag(object: Parent, action: string, label: string) {
+export function tag(object: Parent, action: string, label: string, feedback?: string) {
   object.userData.action = action;
   object.userData.label = label;
+  if (feedback) object.userData.feedback = feedback;
 }
 
 function mesh(parent: Parent, geometry: T.BufferGeometry, color: string, x: number, y: number, z: number) {

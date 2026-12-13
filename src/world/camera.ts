@@ -1,11 +1,11 @@
+import type { Layout } from './layout';
 import * as T from 'three';
 
 const clamp = T.MathUtils.clamp;
-const stations: Record<string, [number, number, number]> = {
-  inventory: [-5.55, 1, -1.8], orders: [0, 1, .4], suppliers: [5.95, .95, -.8],
-};
-
 export function viewCamera(canvas: HTMLCanvasElement, select: (x: number, y: number) => void) {
+  const stations: Record<string, [number, number, number]> = {
+    inventory: [-5.55, 1, -1.8], orders: [0, 1, .4], suppliers: [5.95, .95, -.8],
+  };
   const camera = new T.OrthographicCamera(-10, 10, 6, -6, .1, 110);
   const center = new T.Vector3(0, 1, 0);
   const target = center.clone();
@@ -14,13 +14,14 @@ export function viewCamera(canvas: HTMLCanvasElement, select: (x: number, y: num
   const view = { ...home };
   let width = 1;
   let height = 1;
+  let portraitX = 0;
   let lastStation = 'overview';
   const savedView = { ...home };
   const savedTarget = center.clone();
 
   function reset() {
     Object.assign(desired, home);
-    target.set(0,1,0);
+    target.set(width < height ? portraitX : 0,1,0);
   }
   function zoom(factor: number) {
     desired.zoom = clamp(desired.zoom * factor, .78, 3.2);
@@ -91,8 +92,23 @@ export function viewCamera(canvas: HTMLCanvasElement, select: (x: number, y: num
 
   return {
     camera, zoom, orbit, reset,
+    setLayout(layout: Layout) {
+      // In portrait, frame the full serving area and stock display together.
+      portraitX = layout.shelves[0] < 0 ? -2 + layout.yaw : -1.05;
+      home.yaw = layout.yaw;
+      home.pitch = layout.pitch;
+      stations.inventory = [layout.shelves[0], 1, layout.shelves[1] + .85];
+      reset();
+      Object.assign(view,home);
+      center.copy(target);
+    },
     dragging: () => dragged && pointers.size > 0,
-    resize(w: number, h: number) { width = w; height = h; },
+    resize(w: number, h: number) {
+      const reframe = (width < height) !== (w < h);
+      width = w;
+      height = h;
+      if (reframe && lastStation === 'overview') reset();
+    },
     focus(station: string, delivery: boolean) {
       if (delivery) {
         reset();
@@ -121,7 +137,8 @@ export function viewCamera(canvas: HTMLCanvasElement, select: (x: number, y: num
       view.pitch += (desired.pitch-view.pitch)*k;
       view.zoom += (desired.zoom-view.zoom)*k;
       const aspect = width/height;
-      const half = Math.max(6.6, Math.min(8, 9.8/aspect)) / view.zoom;
+      const portrait = Math.min(13, 6.75/aspect);
+      const half = Math.max(6.6, Math.min(8, 9.8/aspect), portrait) / view.zoom;
       camera.left = -half*aspect;
       camera.right = half*aspect;
       camera.top = half;

@@ -1,3 +1,5 @@
+import { layouts, type Footprint } from './layout';
+import type { Venue } from './themes';
 import type { Group } from 'three';
 import { ball, cyl, group, rod, tag } from './kit';
 
@@ -6,24 +8,15 @@ const ginger = '#f78b30';
 const stripe = '#a54720';
 const cream = '#fff1d1';
 const ink = '#321f21';
-const tables = [{ x: -4.85, z: 3.46 }, { x: 1.72, z: 3.88 }];
 
-function clear(x: number, z: number) {
-  if (Math.hypot(x+7.58,z-1.7) < .69 || Math.hypot(x-3.65,z-3.6) < .69) return false;
-  const inAisle = x >= -7.4 && x <= -2.65 && z >= -.5;
-  const onDeck = x >= -7.5 && x <= 3.6 && z >= 1.98;
-  if ((!inAisle && !onDeck) || z > 5.15) return false;
-  for (const table of tables) {
-    const dx = Math.abs(x - table.x);
-    const dz = z - table.z;
-    if (Math.hypot(dx, dz) < 1.11 || Math.hypot(dx - 1.15, dz - .49) < .68) return false;
-  }
-  return true;
+function clear(x: number, z: number, fixtures: Footprint[]) {
+  if (x < -7.4 || x > 3.6 || z < -.5 || z > 5.15 || (x > -2.65 && z < 1.98)) return false;
+  return !fixtures.some(([cx,cz,rx,rz]) => Math.abs(x-cx) < rx+.22 && Math.abs(z-cz) < rz+.22);
 }
 
 // Search a small grid only when the owner clicks. Retain the closest reachable
 // point even for taps underneath the counter or between the stools.
-function route(start: Point, goal: Point) {
+function route(start: Point, goal: Point, fixtures: Footprint[]) {
   const queue = [{ x: start.x, z: start.z, from: -1 }];
   const visited = new Set<string>();
   let best = 0;
@@ -40,7 +33,7 @@ function route(start: Point, goal: Point) {
       const nx = (Math.round(x * 8) + dx) / 8;
       const nz = (Math.round(z * 8) + dz) / 8;
       const key = nx + ':' + nz;
-      if (visited.has(key) || !clear(nx, nz)) continue;
+      if (visited.has(key) || !clear(nx, nz, fixtures)) continue;
       visited.add(key);
       queue.push({ x: nx, z: nz, from: i });
     }
@@ -50,10 +43,10 @@ function route(start: Point, goal: Point) {
   return path;
 }
 
-function canCross(a: Point, b: Point) {
+function canCross(a: Point, b: Point, fixtures: Footprint[]) {
   const steps = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / .09);
   for (let i = 1; i < steps; i++) {
-    if (!clear(a.x + (b.x - a.x) * i / steps, a.z + (b.z - a.z) * i / steps)) return false;
+    if (!clear(a.x + (b.x - a.x) * i / steps, a.z + (b.z - a.z) * i / steps, fixtures)) return false;
   }
   return true;
 }
@@ -110,18 +103,19 @@ export function createCat(parent: Group) {
   rod(tail, stripe, [0,.375,-.193], [.03,.439,-.151], .054);
   ball(tail, cream, .05, .441, -.129, .055, .055, .077);
 
+  let venue: Venue = 'courtyard';
   let path: Point[] = [];
   let last = 0;
   let touched = -Infinity;
   let steps = 0;
   function go(x: number, z: number) {
     const start = { x: cat.position.x, z: cat.position.z };
-    const reversed = route(start, { x, z });
+    const reversed = route(start, { x, z }, layouts[venue].furniture);
     path = [];
     // String-pull over the grid so the cat walks smooth diagonals.
     let at = start;
     while (reversed.length) {
-      const index = reversed.findIndex(point => canCross(at, point));
+      const index = reversed.findIndex(point => canCross(at, point, layouts[venue].furniture));
       at = reversed[Math.max(0, index)];
       path.push(at);
       reversed.length = Math.max(0, index);
@@ -150,7 +144,7 @@ export function createCat(parent: Group) {
       if (stride === distance) path.splice(0, reduced ? path.length : 1);
     }
     const walk = point && !reduced ? Math.sin(steps) : 0;
-    const rug = Math.abs(cat.position.x) < 2.825 && cat.position.z < 2.62;
+    const rug = venue === 'courtyard' && Math.abs(cat.position.x) < 2.825 && cat.position.z < 2.62;
     cat.position.y = (rug ? .034 : 0) + .017 * Math.abs(walk) + .26 * hop;
     for (const { limb, phase } of paws) limb.rotation.x = phase * walk * .59 + hop * .41;
     torso.rotation.x = -.225 * hop;
@@ -161,5 +155,12 @@ export function createCat(parent: Group) {
     tail.rotation.z = happy ? .8 * Math.sin(time * 12) : .44 * Math.sin(time * 2.34);
   }
   update(0, true);
-  return { update, go, pet() { path = []; touched = last; } };
+  function setLayout(key: Venue) {
+    venue = key;
+    path = [];
+    touched = -Infinity;
+    cat.position.set(-2.4,0,2.2);
+    cat.rotation.y = .46;
+  }
+  return { update, go, setLayout, pet() { path = []; touched = last; } };
 }

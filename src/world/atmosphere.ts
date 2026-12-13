@@ -1,3 +1,5 @@
+import { layouts } from './layout';
+import type { Venue } from './themes';
 import * as T from 'three';
 
 // Procedural falloff keeps contact shadows soft even on a low-resolution
@@ -51,38 +53,41 @@ export function atmosphere(scene: T.Scene, models: T.Group) {
   const shadows = falloff(scene, 64, false);
   const pools = falloff(scene, 8, true);
   const actors: {node: T.Object3D; x: number; z: number}[] = [];
-  models.traverse(node => {
-    switch(node.userData.action) {
-      case 'pet': actors.push({node,x:.51,z:.57}); break;
-      case 'chick': actors.push({node,x:.45,z:.42}); break;
-      case 'deliveries': if (node.userData.moving) actors.push({node,x:.73,z:.62}); break;
-      case 'suppliers': if (node.userData.moving) actors.push({node,x:1.45,z:2.4}); break;
-    }
-  });
-  return (lit: boolean, evening: boolean) => {
+  function bind() {
+    actors.length = 0;
+    models.traverse(node => {
+      switch(node.userData.action) {
+        case 'pet': actors.push({node,x:.51,z:.57}); break;
+        case 'chick': actors.push({node,x:.45,z:.42}); break;
+        case 'deliveries': if (node.userData.moving) actors.push({node,x:.73,z:.62}); break;
+        case 'suppliers': if (node.userData.moving) actors.push({node,x:1.45,z:2.4}); break;
+      }
+    });
+  }
+  function update(lit: boolean, evening: boolean, venue: Venue) {
     for (const {node,x,z} of actors) {
       if (!node.visible) continue;
       const {x: px,z: pz} = node.position;
       const ground = node.userData.action === 'chick' ? -.067 : px >= 4 ? .003 : node.position.y > .03 ? .046 : .009;
       shadows.add(px,ground,pz,x,z);
     }
-    for (const [x,z] of [[-4.85,3.46],[1.72,3.88]]) {
-      shadows.add(x,.01,z,1.34,1.27);
-      for (const side of [-1,1]) shadows.add(x+side*1.15,.01,z+.49,.57,.58);
+    const layout = layouts[venue];
+    const [sx,sz,width] = layout.shelves;
+    shadows.add(sx,.014,sz,width*.8,1.28);
+    for (const [x,z,rx,rz] of layout.furniture) {
+      shadows.add(x,.015,z,rx*1.44+.09,rz*1.5+.14);
     }
-    shadows.add(0,.045,1.1,3.3,1.23);
-    shadows.add(-5.5,.014,-2,3.6,2.1);
-    shadows.add(.3,.012,-3.1,4.9,1.7);
-    shadows.add(-7.58,.01,1.7,.88,.86);
-    shadows.add(3.65,.01,3.6,.87,.87);
     shadows.finish(.48);
-    if (lit) {
+    if (lit && venue === 'courtyard') {
       for (const [x,z] of [[-8.4,4.92],[-2.32,5.9],[3.67,5.93],[8.55,3.35],[8.55,-2.13]]) {
         pools.add(x,-.061,z,1.95,1.95);
       }
+    }
+    if (lit) {
       pools.add(6.3,.014,-1.6,2.55,3.6);
       pools.add(0,.047,1.1,4,3.7);
     }
     pools.finish(evening ? .28 : .04);
-  };
+  }
+  return { bind, update };
 }
