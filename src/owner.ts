@@ -8,11 +8,6 @@ let editing: string | null = null;
 
 function gate(html: string) { main.innerHTML = `<section class="panel gate">${html}</section>`; }
 
-const ICON = {
-  mic: '<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
-  truck: '<svg viewBox="0 0 24 24"><path d="M3 6h11v10H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg>',
-  check: '<svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>',
-};
 const MARK = '<svg viewBox="0 0 32 32"><path d="M6 13h20l-2.2 10.6A3.5 3.5 0 0 1 20.4 26.5h-8.8a3.5 3.5 0 0 1-3.4-2.9z"/><rect x="12" y="7" width="8" height="4" rx="2"/></svg>';
 
 function signInScreen() {
@@ -38,13 +33,8 @@ function signInScreen() {
   </div>`;
 }
 
-// Placeholder in the dashboard's own shape while Google signs the owner in and the data loads.
 function skeleton() {
-  const bar = (w: string, h = 12) => `<i class="sk" style="width:${w};height:${h}px"></i>`;
-  const card = () => `<div class="ic"><div class="ic-top">${bar('44px', 44)}<div class="ic-nm">${bar('70%', 14)}${bar('50%')}</div></div>${bar('40%', 24)}${bar('100%', 6)}</div>`;
-  main.innerHTML = `<div class="shell" aria-busy="true" aria-label="Loading your dashboard"><nav class="side">${[0, 1, 2, 3].map(() => `<a>${bar('80%', 16)}</a>`).join('')}</nav>
-    <div class="dash"><div class="kpis">${[0, 1, 2, 3].map(() => `<div>${bar('48px', 26)}${bar('100px')}</div>`).join('')}</div>
-    <section class="blk">${bar('120px', 18)}<div class="grid">${[0, 1, 2].map(card).join('')}</div></section></div></div>`;
+  main.innerHTML = '<div class="opening" role="status">Opening your restaurant…</div>';
 }
 
 async function boot() {
@@ -60,7 +50,7 @@ async function boot() {
   const av = me.user.picture ? `<img src="${esc(me.user.picture)}" referrerpolicy="no-referrer" alt="">` : `<span class="av sm">${esc((me.user.name || me.user.email || '?')[0].toUpperCase())}</span>`;
   whoEl.innerHTML = `<div class="pm"><button class="pm-btn" id="pmBtn" aria-haspopup="menu" aria-expanded="false" aria-label="Account menu">${av}</button>
     <div class="pm-menu" id="pmMenu" role="menu" hidden>
-      <div class="pm-id">${av}<div><b>${esc(me.user.name || me.org.name || '')}</b><small>${esc(me.user.email)}</small></div></div>
+      <div class="pm-id">${av}<div><b>${esc(me.user.name || me.org?.name || '')}</b><small>${esc(me.user.email)}</small></div></div>
       ${me.isAdmin ? '<a role="menuitem" href="/admin">Admin</a>' : ''}
       <button role="menuitem" id="out">Sign out</button>
     </div></div>`;
@@ -71,8 +61,14 @@ async function boot() {
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
   document.getElementById('out')!.onclick = signOut;
   if (!me.org) return onboard(me.user.name);
-  document.getElementById('subtitle')!.textContent = `Owner dashboard · ${me.org.name}`;
-  await load();
+  document.getElementById('subtitle')!.textContent = `${me.org.name}`;
+  try {
+    await load();
+  } catch (error) {
+    gate(`<p class="acc-err">${esc((error as Error).message)}</p><button class="btn" onclick="location.reload()">Try again</button>`);
+    return;
+  }
+  window.addEventListener('hashchange', navigate);
 }
 
 function onboard(name: string) {
@@ -96,7 +92,6 @@ const isLow = (i: any) => Number(i.stock) <= Number(i.reorder);
 const PEN = '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m14 6 4 4"/></svg>';
 const BIN = '<svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
 const NAV_IC: Record<string, string> = {
-  overview: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>',
   inventory: '<svg viewBox="0 0 24 24"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>',
   orders: '<svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>',
   suppliers: '<svg viewBox="0 0 24 24"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg>',
@@ -109,8 +104,23 @@ const itemIcon = (name: string) => { const m = ICONS.find(([r]) => r.test(name))
 const initials = (n: string) => esc((n || '?').split(/\s+/).filter((w) => /^[A-Za-z]/.test(w)).slice(0, 2).map((w) => w[0]).join('').toUpperCase());
 const rs = (n: number) => '₹' + (n || 0).toLocaleString('en-IN');
 const lines = (o: any) => (o.lines || []).map((l: any) => `${esc(l.name)} ${esc(l.qty)} ${esc(l.unit)}`).join(', ');
-let tab = (location.hash.slice(1) || 'overview');
-if (!NAV_IC[tab]) tab = 'overview';
+function currentStation() {
+  const name = location.hash.slice(1);
+  return Object.hasOwn(NAV_IC, name) ? name : 'overview';
+}
+
+let tab = currentStation();
+let previousStation = 'orders';
+
+function navigate() {
+  if (tab !== 'overview') previousStation = tab;
+  tab = currentStation();
+  editing = null;
+  render();
+  if (tab === 'overview') {
+    document.getElementById('station-' + previousStation)?.focus({ preventScroll: true });
+  }
+}
 
 function itemCard(i: any) {
   if (editing === i.id) return editCard(i);
@@ -149,36 +159,73 @@ function render() {
   const low = D.items.filter(isLow);
   const pending = D.orders.filter((o) => o.status === 'pending');
   const spend = D.orders.filter((o) => o.status === 'approved').reduce((a, o) => a + (o.total || 0), 0);
-  const nav = (k: string, label: string, n?: number) => `<a href="#${k}" class="${tab === k ? 'on' : ''}" data-tab="${k}">${NAV_IC[k]}<span>${label}</span>${n ? `<em>${n}</em>` : ''}</a>`;
+  const stations = [
+    { key: 'inventory', label: 'Inventory', detail: low.length ? `${low.length} low · ${D.items.length} total` : `${D.items.length} items`, alert: low.length },
+    { key: 'orders', label: 'Orders', detail: pending.length ? `${pending.length} to approve` : `${D.orders.length} orders`, alert: pending.length },
+    { key: 'suppliers', label: 'Suppliers', detail: `${D.suppliers.length} listed`, alert: 0 },
+  ];
+  const floor = `<div class="floor" aria-label="Restaurant floor">
+    <nav class="village" aria-label="Restaurant stations">
+      <div class="scenery" aria-hidden="true">
+        <img src="/restaurant.webp" alt="" draggable="false">
+        <i class="steam"></i>
+      </div>
+      ${stations.map(({ key, label, detail, alert }) => `
+        <a class="station" href="#${key}" id="station-${key}" aria-haspopup="dialog">
+          <span class="sign">${NAV_IC[key]}<span>${label}<small class="${alert ? 'attention' : ''}">${detail}</small></span></span>
+        </a>`).join('')}
+    </nav>
+  </div>
+  <a class="spend" href="#orders">Approved spend <b>${rs(spend)}</b></a>
+  <nav class="shortcuts" aria-label="Quick access">${stations.map(({key, label, alert}) =>
+    `<a href="#${key}">${NAV_IC[key]}${label}${alert ? `<b>${alert}</b>` : ''}</a>`).join('')}</nav>`;
   const items = [...D.items].sort((a, b) => Number(isLow(b)) - Number(isLow(a)) || String(a.name).localeCompare(b.name));
   const sups = [...D.suppliers].sort((a, b) => (b.onTime || 0) - (a.onTime || 0));
   let body = '';
-  if (tab === 'overview') body = `
-    ${pending.length ? `<section class="waiting"><h2>${pending.length === 1 ? 'One order is waiting for you' : `${pending.length} orders are waiting for you`}</h2>${pending.map(orderRow).join('')}</section>` : ''}
-    <div class="kpis">
-      <div><b>${D.items.length}</b><span>Items tracked</span></div>
-      <div><b class="${low.length ? 'neg' : ''}">${low.length}</b><span>Need reordering</span></div>
-      <div><b>${pending.length}</b><span>Awaiting approval</span></div>
-      <div><b>${rs(spend)}</b><span>Approved spend</span></div>
-    </div>
-    <section class="blk"><div class="blk-h"><h2>Running low</h2><a class="more" href="#inventory" data-tab="inventory">All inventory</a></div>
-      <div class="grid">${low.map(itemCard).join('') || '<p class="muted">Everything is above its reorder level.</p>'}</div></section>
-    <section class="blk"><div class="blk-h"><h2>Best suppliers</h2><a class="more" href="#suppliers" data-tab="suppliers">All suppliers</a></div>
-      <div class="grid">${sups.slice(0, 3).map(supCard).join('')}</div></section>`;
   if (tab === 'inventory') body = `<section class="blk"><div class="blk-h"><h2>Inventory</h2><button class="btn saffron small" id="add">Add item</button></div>
       <div class="grid">${editing === 'new' ? editCard() : ''}${items.map(itemCard).join('') || '<p class="muted">No items yet.</p>'}</div></section>`;
-  if (tab === 'orders') body = `<section class="blk"><div class="blk-h"><h2>Orders</h2><span class="hint">Nothing is sent without your approval</span></div>
-      <div class="list">${D.orders.map(orderRow).join('') || '<p class="muted">No orders yet.</p>'}</div></section>`;
-  if (tab === 'suppliers') body = `<section class="blk"><div class="blk-h"><h2>Suppliers</h2><span class="hint">Ranked by punctuality, then price</span></div>
+  if (tab === 'orders') body = `<section class="blk"><div class="blk-h"><h2>Orders</h2><span class="hint">${pending.length} awaiting approval · ${rs(spend)} approved</span></div>
+      <div class="list">${[...pending, ...D.orders.filter(o => o.status !== 'pending')].map(orderRow).join('') || '<p class="muted">No orders yet.</p>'}</div></section>`;
+  if (tab === 'suppliers') body = `<section class="blk"><div class="blk-h"><h2>Suppliers</h2><span class="hint">Ranked by on-time deliveries</span></div>
       <div class="grid">${sups.map(supCard).join('') || '<p class="muted">No suppliers yet.</p>'}</div></section>`;
-  main.innerHTML = `<div class="shell"><nav class="side">${nav('overview', 'Overview')}${nav('inventory', 'Inventory', low.length)}${nav('orders', 'Orders', pending.length)}${nav('suppliers', 'Suppliers')}</nav><div class="dash">${body}</div></div>`;
+  const oldFloor = main.querySelector('.floor');
+  const offset = oldFloor?.scrollLeft;
+  const scroll = main.querySelector('.dash')?.scrollTop;
+  main.innerHTML = floor;
+  const viewport = main.querySelector('.floor')!;
+  viewport.scrollLeft = offset ?? (viewport.scrollWidth - viewport.clientWidth) / 2;
+  if (!body) return;
+  // Center the selected room behind its ledger on narrow screens.
+  const station = document.getElementById('station-' + tab)!;
+  viewport.scrollLeft = station.offsetLeft + (station.offsetWidth - viewport.clientWidth) / 2;
+
+  const dialog = document.createElement('dialog');
+  dialog.className = 'ledger';
+  dialog.setAttribute('aria-labelledby', 'stationTitle');
+  dialog.innerHTML = `<div class="dash">${body}</div>
+    <button class="leave" aria-label="Back to restaurant" autofocus>×</button>`;
+  dialog.querySelector('h2')!.id = 'stationTitle';
+  main.append(dialog);
+  const leave = () => {
+    history.replaceState(null, '', '#overview');
+    navigate();
+  };
+  dialog.querySelector('button.leave')!.addEventListener('click', leave);
+  dialog.oncancel = leave;
+  dialog.onclick = event => { if (event.target === dialog) leave(); };
+  dialog.showModal();
+  const page = dialog.querySelector('.dash')!;
+  page.scrollTop = scroll ?? 0;
+  if (editing) {
+    page.querySelector('.edit')?.scrollIntoView({ block: 'center' });
+    page.querySelector<HTMLInputElement>('[name=name]')?.focus();
+  }
   wire();
 }
 
 function wire() {
   const $ = (s: string) => main.querySelectorAll<HTMLElement>(s);
   const add = document.getElementById('add'); if (add) add.onclick = () => { editing = 'new'; render(); };
-  $('[data-tab]').forEach((a) => a.onclick = (e) => { e.preventDefault(); tab = a.dataset.tab!; editing = null; history.replaceState(null, '', '#' + tab); render(); window.scrollTo(0, 0); });
   $('[data-edit]').forEach((b) => b.onclick = () => { editing = b.dataset.edit!; render(); });
   $('[data-cancel]').forEach((b) => b.onclick = () => { editing = null; render(); });
   $('[data-del]').forEach((b) => b.onclick = async () => {
