@@ -44,4 +44,6 @@ PREVIEW=${TAG:+--no-traffic --tag $TAG}
 g run deploy "$SERVICE" --region "$REGION" --image "$IMAGE" --service-account "$RUNTIME_SA" $PREVIEW \
   --env-vars-file "$envf" --allow-unauthenticated --timeout 3600 --min-instances 0 --max-instances 4 \
   --cpu 1 --memory 512Mi --concurrency 40
+# A preview deploy pins traffic to the live revision; a normal deploy moves it back to the newest one.
+[ -n "$TAG" ] || g run services update-traffic "$SERVICE" --region "$REGION" --to-latest >/dev/null
 if [ -n "$TAG" ]; then g run services describe "$SERVICE" --region "$REGION" --format="value(status.traffic[].url)" | tr ';' '\n' | grep "$TAG---"; else g run services describe "$SERVICE" --region "$REGION" --format='value(status.url)'; fi
