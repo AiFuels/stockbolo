@@ -1,6 +1,7 @@
 import { getState, subscribe, resetDemo, tools, isLow, onTimeRate, lateThisMonth, fmt, distanceKm, etaMin, CAFE_POS, avgMins, scorecards, WEIGHTS, findItem, type Item, type State, type Order } from './store';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import { GMAPS_KEY, renderGoogleMap } from './gmap';
 import { Mic, Speaker, KitchenNoise } from './audio';
 import { Agent } from './live';
 
@@ -270,7 +271,12 @@ const waFormat = (t: string) => esc(t).replace(/\*(.+?)\*/g, '<b>$1</b>').replac
 let map: L.Map | undefined;
 const pins: Record<string, L.Marker> = {};
 const pinIcon = (cls: string, label: string) => L.divIcon({ className: '', html: `<div class="pin ${cls}"><span>${label}</span></div>`, iconSize: [30, 30], iconAnchor: [15, 30] });
+let useGoogle = !!GMAPS_KEY;
 function renderMap(s: State) {
+  if (useGoogle) {
+    renderGoogleMap($('map'), s).catch((e) => { console.warn(e); useGoogle = false; $('map').classList.remove('gmap'); $('map').innerHTML = ''; renderMap(getState()); });
+    return;
+  }
   if (!map) {
     map = L.map('map', { zoomControl: false, attributionControl: true, scrollWheelZoom: false });
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap contributors' }).addTo(map);
@@ -389,7 +395,7 @@ $('tab-orders').addEventListener('click', (e) => {
 function switchTab(t: string) {
   document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', (b as HTMLElement).dataset.tab === t));
   document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('on', x.id === `tab-${t}`));
-  if (t === 'suppliers') requestAnimationFrame(() => { renderMap(getState()); map!.invalidateSize(); });
+  if (t === 'suppliers') requestAnimationFrame(() => { renderMap(getState()); map?.invalidateSize(); });
 }
 $('tabs').addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest('button'); if (b) switchTab(b.dataset.tab!); });
 $('noiseVol').addEventListener('input', (e) => noise.setVolume(Number((e.target as HTMLInputElement).value)));

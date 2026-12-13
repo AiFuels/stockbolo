@@ -223,6 +223,8 @@ body.noisy .ptt-wrap::after { content: 'Kitchen noise on'; position: absolute; t
 .pin.cafe { background: var(--text); } .pin.ok { background: var(--mint); } .pin.mid { background: var(--saffron); } .pin.bad { background: var(--chili); }
 .leaflet-tooltip.dist { background: #fff; border: 1px solid var(--line2); border-radius: 8px; font: 600 11px var(--font); color: var(--text); padding: 2px 7px; box-shadow: none; }
 .leaflet-tooltip.dist::before { display: none; }
+.gmap .dist { background: #fff; border: 1px solid var(--line2); border-radius: 8px; font: 600 11px var(--font); color: var(--text); padding: 2px 7px; white-space: nowrap; }
+.gmap .pin { cursor: default; }
 .facts .km { background: #eef3ff; color: #3355aa; }
 .sup-list { display: grid; gap: 12px; }
 .map .leaflet-tile-pane { filter: saturate(.55) sepia(.12) brightness(1.03); }
