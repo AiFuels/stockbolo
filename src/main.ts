@@ -88,6 +88,7 @@ function setPtt(st: 'idle' | 'connecting' | 'ready' | 'talking') {
 function applyMode() {
   document.querySelectorAll('#modeSwitch button').forEach((b) => b.classList.toggle('on', (b as HTMLElement).dataset.mode === mode));
   mic.live = agent.connected && mode === 'auto' && !muted;
+  if (mic.live) waitingFirstAudio = true;
   setPtt(agent.connected ? 'ready' : 'idle');
 }
 async function startShift() {
