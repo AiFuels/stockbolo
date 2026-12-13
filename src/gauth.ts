@@ -1,0 +1,43 @@
+// "Continue with Google" via Google Identity Services. The ID token is kept in sessionStorage
+// and sent to our API, which verifies it with Google before touching Firestore.
+declare const google: any;
+const KEY = 'sb_idtoken';
+
+export const token = () => sessionStorage.getItem(KEY) || '';
+export function signOut() { sessionStorage.removeItem(KEY); try { google.accounts.id.disableAutoSelect(); } catch {} location.reload(); }
+
+function tokenValid(t: string) {
+  try { return JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).exp * 1000 > Date.now() + 30_000; } catch { return false; }
+}
+
+export async function api(path: string, init: RequestInit = {}) {
+  const r = await fetch(path, { ...init, headers: { 'content-type': 'application/json', authorization: `Bearer ${token()}`, ...(init.headers || {}) } });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401) { sessionStorage.removeItem(KEY); }
+  if (!r.ok) throw Object.assign(new Error(j.error || r.statusText), { status: r.status });
+  return j;
+}
+
+// Resolves once the user is signed in. Renders the Google button into `mount` if needed.
+export async function signIn(mount: HTMLElement): Promise<void> {
+  if (token() && tokenValid(token())) return;
+  const { googleClientId } = await fetch('/api/config').then((r) => r.json());
+  if (!googleClientId) { mount.innerHTML = '<p class="acc-err">Google sign-in is not configured on this server yet.</p>'; return new Promise(() => {}); }
+  await new Promise<void>((ok, bad) => {
+    if ((window as any).google?.accounts) return ok();
+    const s = document.createElement('script');
+    s.src = 'https://accounts.google.com/gsi/client'; s.async = true; s.onload = () => ok(); s.onerror = bad;
+    document.head.appendChild(s);
+  });
+  return new Promise((ok) => {
+    google.accounts.id.initialize({
+      client_id: googleClientId, auto_select: true, use_fedcm_for_prompt: true,
+      callback: (r: any) => { sessionStorage.setItem(KEY, r.credential); mount.innerHTML = ''; ok(); },
+    });
+    google.accounts.id.renderButton(mount, { theme: 'filled_black', size: 'large', shape: 'pill', text: 'continue_with', width: 280 });
+    google.accounts.id.prompt();
+  });
+}
+
+export const esc = (s: any) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+export const when = (t?: number) => t ? new Date(t).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';

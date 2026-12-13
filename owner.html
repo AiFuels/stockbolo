@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>StockBolo · Owner dashboard</title>
+  <meta name="robots" content="noindex" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='9' fill='%23FFB23F'/><path d='M7 14h18l-2 10a3 3 0 0 1-3 2.5h-8A3 3 0 0 1 9 24z' fill='%23140F08'/><rect x='12' y='8' width='8' height='4' rx='2' fill='%23140F08'/></svg>" />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/src/style.css" />
+  <link rel="stylesheet" href="/src/account.css" />
+</head>
+<body class="acc">
+  <div class="wrap">
+    <header class="top">
+      <a class="brand brandlink" href="/">
+        <div class="mark"><svg viewBox="0 0 32 32"><path d="M6 13h20l-2.2 10.6A3.5 3.5 0 0 1 20.4 26.5h-8.8a3.5 3.5 0 0 1-3.4-2.9z"/><rect x="12" y="7" width="8" height="4" rx="2"/></svg></div>
+        <div><div class="name">StockBolo</div><div class="sub" id="subtitle">Owner dashboard</div></div>
+      </a>
+      <div class="top-right" id="who"></div>
+    </header>
+    <main id="main"></main>
+  </div>
+  <script type="module" src="/src/owner.ts"></script>
+</body>
+</html>
