@@ -15,16 +15,16 @@ function petal(parent: THREE.Group, color: string, x: number, y: number, z: numb
   return shape;
 }
 
-function bloom(parent: THREE.Group, x: number, y: number, z: number, pink: boolean) {
+function bloom(parent: THREE.Group, x: number, y: number, z: number) {
   const head = group(parent, x, y, z);
   head.rotation.x = -.69;
-  petal(head, pink ? '#be345a' : '#f98510', 0, 0, 0, .114);
+  petal(head, '#f98510', 0, 0, 0, .114);
   for (let i = 0; i < 6; i++) {
     const a = i * turn / 6;
-    const colors = pink ? ['#ff7d9e', '#ffafbd'] : ['#ffac16', '#ff7114'];
+    const colors = ['#ffac16', '#ff7114'];
     petal(head, colors[i % 2], .092 * Math.cos(a), .092 * Math.sin(a), .032, .078);
   }
-  petal(head, pink ? '#ffd25f' : '#ffe569', 0, 0, .097, .068);
+  petal(head, '#ffe569', 0, 0, .097, .068);
 }
 
 function planter(parent: THREE.Group, paint: string, trim: string) {
@@ -41,8 +41,8 @@ function planter(parent: THREE.Group, paint: string, trim: string) {
   }
 }
 
-function bouquet(parent: THREE.Group, pink: boolean) {
-  planter(parent, pink ? '#b7395f' : '#bc5026', pearl);
+function bouquet(parent: THREE.Group) {
+  planter(parent, '#bc5026', pearl);
   for (let i = 0; i < 10; i++) {
     const stem = group(parent, 0, .62, 0);
     stem.rotation.y = 2.4 * i;
@@ -53,9 +53,9 @@ function bouquet(parent: THREE.Group, pink: boolean) {
     leaf.scale.x = .24;
     leaf.scale.y = .074;
     leaf.rotation.z = .17;
-    bloom(stem, x, y, 0, pink);
+    bloom(stem, x, y, 0);
   }
-  bloom(parent, 0, 1.38, 0, pink);
+  bloom(parent, 0, 1.38, 0);
 }
 
 // A brass standing oil lamp with five wicks and a small ring of offerings.
@@ -77,80 +77,13 @@ function deepam(parent: THREE.Group) {
     wick.rotation.y = i * turn / 5;
     ball(wick, '#ff901b', 0, 1.597, .41, .059, .09, .059);
     cyl(wick, '#ffdf83', 0, 1.704, .41, .002, .055, .181, 7);
-    bloom(wick, 0, .2, .32, false);
+    bloom(wick, 0, .2, .32);
   }
 }
 
-function bananaPlant(parent: THREE.Group) {
-  planter(parent, '#147b79', '#ffeccf');
-  cyl(parent, '#718336', 0, 1.064, 0, .11, .166, .86, 8);
-  for (let i = 0; i < 8; i++) {
-    const branch = group(parent, 0, 1.24 + i * .056, 0);
-    branch.rotation.y = 2.4 * i;
-    branch.rotation.z = i * .147;
-    const color = ['#3a8040', '#79a737', '#27805c'][i % 3];
-    // Folded blade segments droop toward the tip.
-    for (let j = 0; j < 6; j++) {
-      const x = (j + .5) * .171;
-      const y = .88 * x - .86 * x * x;
-      const width = .23 * Math.sin(Math.PI * x / 1.04);
-      const blade = group(branch, x, y, 0);
-      blade.rotation.z = Math.atan(.88 - 1.72 * x);
-      for (const side of [-1, 1]) {
-        box(blade, color, 0, -.021, side * width / 2, .223, .021, width).rotation.x = side * .29;
-      }
-      box(blade, '#b2c555', 0, .011, 0, .218, .019, .023);
-    }
-  }
-}
-
-// A small hand-carved ship's wheel above the delivery canopy.
-function helm(parent: THREE.Group) {
-  const wheel = group(parent, 6.2, 3.92, -2.82);
-  for (let i = 0; i < 8; i++) {
-    const spoke = group(wheel);
-    spoke.rotation.z = i * turn / 8;
-    cyl(spoke, pearl, 0, .315, 0, .039, .045, .63, 8);
-    ball(spoke, gold, 0, .625, 0, .068);
-    rod(spoke, '#70421f', [0, .464, 0], [.328, .328, 0], .074);
-  }
-  cyl(wheel, '#216975', 0, 0, 0, .153, .153, .197).rotation.x = Math.PI / 2;
-  ball(wheel, gold, 0, 0, .1, .087);
-}
-
-function roseArch(parent: THREE.Group, x: number, top: number) {
-  const arch = group(parent, x, top, -3.46);
-  for (let i = 0; i < 16; i++) {
-    const link = group(arch);
-    link.rotation.z = (i + .5) * Math.PI / 16;
-    cyl(link, gold, .85, 0, 0, .041, .041, .18, 7);
-    const leaf = petal(link, i % 2 ? '#2b6e44' : '#568c42', .86, 0, .01, .092);
-    leaf.scale.y = .21;
-    if (i % 2 === 0) bloom(link, .85, 0, .101, true);
-  }
-  for (const side of [-1, 1]) {
-    cyl(arch, gold, side * .85, -.12, 0, .036, .036, .28, 8);
-    rod(arch, bronze, [side * .85, -.14, 0], [side * .85, -.14, -.35], .048);
-  }
-}
-
-export function buildAccents(parent: THREE.Group, theme: string) {
+export function buildAccents(parent: THREE.Group) {
   const decor = group(parent);
-  tag(decor, 'theme', 'Restaurant décor');
-  const left = group(decor, -7.58, 0, 1.7);
-  const right = group(decor, 3.65, 0, 3.6);
-  if (theme === 'coast') {
-    bananaPlant(left);
-    bananaPlant(right);
-    right.scale.setScalar(.81);
-    helm(decor);
-  } else if (theme === 'rose') {
-    bouquet(left, true);
-    bouquet(right, true);
-    roseArch(decor, -5.71, 3.67);
-    roseArch(decor, .31, 4.05);
-  } else {
-    bouquet(left, false);
-    deepam(right);
-  }
+  tag(decor, 'theme', 'Restaurant themes');
+  bouquet(group(decor, -7.58, 0, 1.7));
+  deepam(group(decor, 3.65, 0, 3.6));
 }

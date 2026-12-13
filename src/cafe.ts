@@ -10,7 +10,12 @@ import { createStaff } from './world/staff';
 import { createCat } from './world/cat';
 import { viewCamera } from './world/camera';
 import { atmosphere } from './world/atmosphere';
-import { themes } from './world/themes';
+import { buildRoastery } from './world/roastery';
+import { buildLounge } from './world/lounge';
+import { buildBazaar } from './world/bazaar';
+import { buildNeighbourhood } from './world/neighbourhood';
+import { layouts } from './world/layout';
+import { themes, type Venue } from './world/themes';
 
 type SceneEvents = {
   navigate: (action: string) => void;
@@ -29,14 +34,15 @@ export function createCafe(canvas: HTMLCanvasElement, tooltip: HTMLElement, even
   const world = group(scene);
   const building = group(world);
   const pantry = group(world);
-  const accents = group(world);
-  const garden = buildGarden(building);
-  buildHut(building);
-  const kitchen = buildInterior(building);
-  const people = createStaff(building);
-  const cat = createCat(building);
-  batch(building);
-  const shade = atmosphere(scene,building);
+  // The delivery and staff timeline survives a change of venue.
+  const actors = group(world);
+  const people = createStaff(actors);
+  const cat = createCat(actors);
+  batch(actors);
+  const shade = atmosphere(scene,world);
+  let garden: ReturnType<typeof buildGarden> | undefined;
+  let kitchen: ReturnType<typeof buildInterior>;
+  let incomingCount = 0;
 
   const ambient = new T.HemisphereLight('#fff4e3','#ffc28e',1.7);
   const sun = new T.DirectionalLight('#ffecd0',2.1);
@@ -58,29 +64,63 @@ export function createCafe(canvas: HTMLCanvasElement, tooltip: HTMLElement, even
   hearth.position.set(.1, 3.3, 2.4);
   scene.add(hearth);
 
-  let theme = '';
+  let theme: Venue = 'courtyard';
   let evening = false;
   let lit = true;
   let elapsed = 0;
   let stock: Ingredient[] | undefined;
   function lighting() {
-    sun.color.set(evening ? '#b8c2ff' : '#ffecd0');
+    const cool = theme === 'roastery';
+    sun.color.set(evening ? '#b8c2ff' : cool ? '#fffcf2' : '#ffecd0');
     sun.intensity = evening ? .65 : 2.05;
-    ambient.color.set(evening ? '#acbcff' : '#fff6ed');
-    ambient.groundColor.set(evening ? '#a27c9b' : '#ffcca2');
+    ambient.color.set(evening ? '#acbcff' : cool ? '#eef5ff' : '#fff6ed');
+    ambient.groundColor.set(evening ? '#a27c9b' : cool ? '#c4ccd6' : '#ffcca2');
     ambient.intensity = evening ? 1.04 : 1.77;
-    for (const light of lamps) light.intensity = lit ? evening ? 14 : 4 : 0;
+    for (const light of lamps) light.intensity = lit ? evening ? 14 : cool ? 1 : 4 : 0;
     hearth.intensity = lit ? evening ? 13 : 2 : 0;
     scene.fog!.color.set(evening ? '#454264' : '#ffdeaa');
-    paint(world, themes[theme].paint, lit);
+    paint(actors, layouts[theme].uniforms, lit);
+    paint(building, {}, lit);
     events.lighting(evening);
   }
-  function style(key: string) {
-    if (key === theme || !Object.hasOwn(themes, key)) return;
+  function restock(items: Ingredient[]) {
+    stock = items;
+    clearBatch(pantry);
+    buildPantry(pantry,items,theme);
+    batch(pantry);
+    paint(pantry,{},lit);
+  }
+  function style(key: Venue) {
+    if (kitchen && key === theme) return;
+    clearHover();
     theme = key;
-    clearBatch(accents);
-    buildAccents(accents, key);
-    batch(accents);
+    scattered = -10;
+    clearBatch(building);
+    garden = undefined;
+    if (key === 'courtyard') {
+      garden = buildGarden(building);
+      buildHut(building);
+      buildAccents(building);
+      kitchen = buildInterior(building);
+    } else {
+      buildNeighbourhood(building,key);
+      const build = {roastery: buildRoastery, lounge: buildLounge, bazaar: buildBazaar}[key];
+      kitchen = build(building);
+    }
+    batch(building);
+    shade.bind();
+    for (const particle of building.getObjectsByProperty('name', 'steam')) {
+      if (particle instanceof T.Mesh) {
+        particle.material.transparent = true;
+        particle.material.opacity = .34;
+        particle.material.depthWrite = false;
+        particle.castShadow = false;
+      }
+    }
+    kitchen.setOrders(incomingCount);
+    if (stock) restock(stock);
+    cat.setLayout(key);
+    view.setLayout(layouts[key]);
     lighting();
   }
   function timeOfDay() {
@@ -124,8 +164,8 @@ export function createCafe(canvas: HTMLCanvasElement, tooltip: HTMLElement, even
       case 'pet': cat.pet(); events.announce('Purr…'); break;
       case 'lights': lit = !lit; lighting(); break;
       case 'time': timeOfDay(); break;
-      case 'tea': kitchen.serve(elapsed); events.announce('Two cutting chais, ready!'); break;
-      case 'cook': kitchen.stir(elapsed); events.announce('Simmering on the stove'); break;
+      case 'tea': kitchen.serve(elapsed); events.announce(themes[theme].serve); break;
+      case 'cook': kitchen.stir(elapsed); events.announce(themes[theme].cook); break;
       case 'bell':
       case 'greet': people.greet(); events.announce('Namaste!'); break;
       case 'garden':
@@ -169,14 +209,6 @@ export function createCafe(canvas: HTMLCanvasElement, tooltip: HTMLElement, even
     view.resize(width,height);
   });
   resize.observe(canvas);
-  for (const particle of building.getObjectsByProperty('name', 'steam')) {
-    if (particle instanceof T.Mesh) {
-      particle.material.transparent = true;
-      particle.material.opacity = .34;
-      particle.material.depthWrite = false;
-      particle.castShadow = false;
-    }
-  }
   let last = 0;
   let paused = false;
   let pauseAt = Infinity;
@@ -189,9 +221,9 @@ export function createCafe(canvas: HTMLCanvasElement, tooltip: HTMLElement, even
     view.update(dt, reduced.matches);
     people.update(elapsed, reduced.matches);
     kitchen.update(elapsed, reduced.matches);
-    garden(elapsed, reduced.matches);
+    garden?.(elapsed, reduced.matches);
     cat.update(elapsed, reduced.matches);
-    shade(lit,evening);
+    shade.update(lit,evening,theme);
     const age = elapsed-scattered;
     petals.forEach((petal,i) => {
       petal.visible = age < 1.4 && !reduced.matches;
@@ -206,23 +238,19 @@ export function createCafe(canvas: HTMLCanvasElement, tooltip: HTMLElement, even
       const { clientX:x, clientY:y } = pointer;
       highlight(pick(x,y)?.target);
       tooltip.style.left = Math.max(8,Math.min(x+15,innerWidth-tooltip.offsetWidth-8))+'px';
-      tooltip.style.top = Math.max(8,y-48)+'px';
+      tooltip.style.top = Math.max(8,y < 143 ? y+18 : y-48)+'px';
       pointer = null;
     }
     renderer.render(scene,view.camera);
   }
-  renderer.setAnimationLoop(frame);
   return {
+    start: () => renderer.setAnimationLoop(frame),
+    stop() { renderer.setAnimationLoop(null); resize.disconnect(); renderer.dispose(); },
     style, timeOfDay, ...view,
     sync(items: Ingredient[], incoming: number, station: string, receipt: boolean) {
       clearHover();
-      if (stock !== items) {
-        stock = items;
-        clearBatch(pantry);
-        buildPantry(pantry,items);
-        batch(pantry);
-        paint(pantry,themes[theme].paint,lit);
-      }
+      if (stock !== items) restock(items);
+      incomingCount = incoming;
       kitchen.setOrders(incoming);
       view.focus(station,receipt);
       paused = station !== 'overview';
