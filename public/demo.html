@@ -3,7 +3,9 @@
 <head>
 <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>StockBolo — Demo</title>
-<meta name="description" content="End-to-end demo of StockBolo: kitchen noise on, mid-sentence interruption, real tool calls, owner approval." />
+<meta property="og:video" content="https://stockbolo.com/demo.mp4" />
+<meta property="og:image" content="https://stockbolo.com/demo-poster.jpg" />
+<meta name="description" content="54-second demo of StockBolo: a real Gemini Live conversation over kitchen noise, owner approval by voice, and the 3D café with its four themes." />
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet" />
 <style>
   body { margin: 0; background: #f4f6f8; color: #111827; font: 15px/1.5 Inter, system-ui, sans-serif; }
@@ -29,10 +31,10 @@
 </header>
 <main>
   <div class="frame">
-    <video id="v" controls playsinline preload="metadata" src="/demo.mp4" hidden></video>
+    <video id="v" controls playsinline preload="metadata" poster="/demo-poster.jpg" src="/demo.mp4" hidden></video>
     <div class="wait" id="wait"><b>Video uploading — try the live demo</b><div><a class="btn" href="/">Open the live demo</a></div></div>
   </div>
-  <p class="cap">End-to-end demo: kitchen noise on, mid-sentence interruption, real tool calls, owner approval.</p>
+  <p class="cap">The cook counts stock out loud over kitchen noise; StockBolo reads it back, flags what is low, picks the supplier who delivers on time, and orders only when the owner says yes. Every voice reply comes from one real Gemini Live session on Vertex AI.</p>
   <div class="links"><a class="btn" href="/">Try it live</a><a class="ghost" href="https://github.com/AiFuels/stockbolo">Source on GitHub</a></div>
 </main>
 <script>
