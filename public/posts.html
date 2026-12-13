@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>StockBolo — Posts</title>
+<meta name="description" content="Posts about StockBolo, the voice agent for café kitchens." />
+<meta property="og:title" content="StockBolo — Posts" />
+<meta property="og:image" content="https://stockbolo.com/og-v5.jpg" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet" />
+<style>
+  body { margin: 0; background: #f4f6f8; color: #111827; font: 15px/1.55 Inter, system-ui, sans-serif; }
+  header { display: flex; align-items: center; gap: 12px; padding: 18px 24px; }
+  header a { color: inherit; text-decoration: none; display: flex; align-items: center; gap: 12px; }
+  .mark { width: 40px; height: 40px; border-radius: 12px; background: linear-gradient(145deg, #ffb23f, #ff8a1f); display: grid; place-items: center; }
+  .mark svg { width: 22px; height: 22px; fill: #140f08; }
+  .name { font-weight: 800; font-size: 20px; } .sub { color: #4b5563; font-size: 13px; }
+  main { max-width: 760px; margin: 0 auto; padding: 8px 20px 48px; }
+  h1 { font-size: 32px; margin: 18px 0 4px; letter-spacing: -.01em; }
+  .lead { color: #4b5563; margin: 0 0 24px; }
+  article { background: #fff; border-radius: 20px; padding: 22px 24px; margin-bottom: 16px; box-shadow: 0 6px 20px -14px rgba(17,24,39,.35); }
+  .meta { display: flex; gap: 8px; align-items: center; color: #6b7280; font-size: 13px; margin-bottom: 8px; }
+  .tag { padding: 2px 10px; border-radius: 99px; background: #fff1dc; color: #8a4b00; font-weight: 600; font-size: 12px; }
+  article h2 { font-size: 20px; margin: 0 0 6px; }
+  article p { margin: 0 0 14px; color: #374151; }
+  .links { display: flex; gap: 8px; flex-wrap: wrap; }
+  .links a { padding: 8px 14px; border-radius: 99px; border: 1px solid rgba(17,24,39,.14); background: #fff; color: #111827; text-decoration: none; font-weight: 600; font-size: 14px; }
+  .links a.soon { color: #9ca3af; pointer-events: none; border-style: dashed; }
+  footer { text-align: center; color: #6b7280; font-size: 13px; padding: 12px 0 32px; }
+  footer a { color: #8a4b00; }
+</style>
+</head>
+<body>
+<header><a href="/">
+  <div class="mark"><svg viewBox="0 0 32 32"><path d="M6 13h20l-2.2 10.6A3.5 3.5 0 0 1 20.4 26.5h-8.8a3.5 3.5 0 0 1-3.4-2.9z"/><rect x="12" y="7" width="8" height="4" rx="2"/></svg></div>
+  <div><div class="name">StockBolo</div><div class="sub">Just say it. We’ll stock it.</div></div>
+</a></header>
+<main>
+  <h1>Posts</h1>
+  <p class="lead">What we share about StockBolo, wherever we post it.</p>
+
+  <!-- To add a post: copy one <article>, fill in the text, and swap each "soon" link for the real post URL. -->
+  <article id="launch">
+    <div class="meta"><span class="tag">Launch</span><span>December 2026</span></div>
+    <h2>We built a kitchen agent that hears you over the tadka</h2>
+    <p>“Paneer 2 kilo bacha, doodh khatam, tamatar 5 kilo.” That’s all a cook has to say. StockBolo updates the stock, flags what’s low, picks the supplier who delivers on time and drafts the order. Nothing goes out until the owner says “haan, bhej do”. Built on Gemini Live for Build with Gemini by YourStory, Google Cloud and Hack2skill.</p>
+    <div class="links">
+      <a class="soon" href="#">LinkedIn (coming soon)</a>
+      <a class="soon" href="#">X (coming soon)</a>
+      <a class="soon" href="#">Instagram (coming soon)</a>
+      <a href="/demo">Watch the demo</a>
+    </div>
+  </article>
+</main>
+<footer><a href="/">Try StockBolo</a> · <a href="/demo">Demo</a> · <a href="https://github.com/AiFuels/stockbolo">GitHub</a></footer>
+</body>
+</html>
