@@ -202,14 +202,14 @@
   .camera svg { width: 20px; height: 20px; }
   #guide { right: 60px; transform: translateY(-50%); }
   .stations { padding: 4px; gap: 4px; bottom: max(12px, env(safe-area-inset-bottom)); }
-  .station { min-width: 0; width: min(30vw, 146px); font-size: 15px; padding: 6px 3px 9px; gap: 5px; justify-content: center; }
+  .station { min-width: 0; width: min(22.8vw, 146px); font-size: 15px; padding: 6px 3px 9px; gap: 5px; justify-content: center; }
   .station small { font-size: 10px; }
   .station svg { width: 30px; height: 30px; padding: 5px; border-radius: 9px; }
 }
 @media (max-width: 540px) {
   .station { flex-direction: column; text-align: center; }
   .floor .camera { top: auto; bottom: max(118px, calc(env(safe-area-inset-bottom) + 104px)); right: 50%; transform: translateX(50%); flex-direction: row; }
-  .camera button { width: min(12.5vw, 42px); height: 38px; }
+  .camera button { width: min(11.3vw, 42px); height: 38px; }
   #guide { top: auto; bottom: 175px; transform: translateX(50%); right: 50%; width: max-content; }
   #notice { bottom: 180px; }
 }
@@ -438,3 +438,24 @@
   [data-venue=bazaar] .floor .station svg { border: none; }
   [data-venue=lounge] .wrap .stations { border-radius: 27px; }
 }
+
+@media (max-width: 670px), (max-height: 460px) {
+  .station { flex-direction: column; text-align: center; gap: 4px; font-size: clamp(12px,3.5vw,15px); }
+  .station small { font-size: clamp(9px,2.55vw,11px); }
+  [data-venue=bazaar] .floor .station svg { border: none; }
+  [data-venue=roastery] .station { font-size: clamp(10px,2.8vw,13px); }
+  [data-venue=roastery] .station small { font-size: clamp(8px,2.2vw,11px); }
+}
+@media (max-height: 460px) and (min-width: 541px) {
+  .stations { left: calc(50% + 21px); }
+  .station { width: min(20.8vw, 136px); }
+}
+
+/* Only simple view uses a still. All stations and the theme picker stay available. */
+.floor.flat { background: #805137 url(/cafe-still.jpg) center / cover no-repeat; }
+[data-venue=roastery] .floor.flat { background-image: url(/venues/roastery.webp); }
+[data-venue=lounge] .floor.flat { background-image: url(/venues/lounge.webp); }
+[data-venue=bazaar] .floor.flat { background-image: url(/venues/bazaar.webp); }
+.floor.flat #restaurant { display: none; }
+.floor.flat .floor-status { bottom: 122px; max-width: min(92vw, 520px); width: auto; pointer-events: auto; }
+.floor-status .link { background: none; border: 0; color: #ffd27a; font: inherit; text-decoration: underline; cursor: pointer; padding: 0 0 0 4px; }

@@ -21,11 +21,15 @@ type SceneEvents = {
   navigate: (action: string) => void;
   announce: (message: string) => void;
   lighting: (evening: boolean) => void;
+  /** Called when the machine can't keep a usable frame rate even at the lowest quality. */
+  tooSlow?: () => void;
 };
+export type Quality = 'high' | 'low';
 
-export function createCafe(canvas: HTMLCanvasElement, tooltip: HTMLElement, events: SceneEvents) {
-  const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
-  renderer.shadowMap.enabled = true;
+export function createCafe(canvas: HTMLCanvasElement, tooltip: HTMLElement, events: SceneEvents, quality: Quality = 'high') {
+  let low = quality === 'low';
+  const renderer = new T.WebGLRenderer({ canvas, antialias: !low, alpha: false, powerPreference: low ? 'default' : 'high-performance', failIfMajorPerformanceCaveat: true });
+  renderer.shadowMap.enabled = !low;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   const scene = new T.Scene();
   scene.background = new T.Color('#ffdeaa');
@@ -47,14 +51,15 @@ export function createCafe(canvas: HTMLCanvasElement, tooltip: HTMLElement, even
   const ambient = new T.HemisphereLight('#fff4e3','#ffc28e',1.7);
   const sun = new T.DirectionalLight('#ffecd0',2.1);
   sun.position.set(-6,14,8);
-  sun.castShadow = true;
+  sun.castShadow = !low;
   sun.shadow.mapSize.set(2048,2048);
   Object.assign(sun.shadow.camera, { left:-13, right:13, top:13, bottom:-13, near:.1, far:42 });
   sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.bias = -.00024;
   sun.shadow.normalBias = .022;
   scene.add(ambient,sun);
-  const lamps = [-5.6,.3,6.1].map(x => {
+  // Point lights are costly per pixel; the low tier keeps only the hemisphere light and the sun.
+  const lamps = (low ? [] : [-5.6,.3,6.1]).map(x => {
     const light = new T.PointLight('#ffaf54', 5, 8, 1.7);
     light.position.set(x, 2.8, -2.2);
     scene.add(light);
@@ -62,7 +67,7 @@ export function createCafe(canvas: HTMLCanvasElement, tooltip: HTMLElement, even
   });
   const hearth = new T.PointLight('#ffb05b', 2, 6, 1.6);
   hearth.position.set(.1, 3.3, 2.4);
-  scene.add(hearth);
+  if (!low) scene.add(hearth);
 
   let theme: Venue = 'courtyard';
   let evening = false;
@@ -93,6 +98,8 @@ export function createCafe(canvas: HTMLCanvasElement, tooltip: HTMLElement, even
   function style(key: Venue) {
     if (kitchen && key === theme) return;
     clearHover();
+    // Never count the one-off geometry rebuild toward the device frame budget.
+    sampleStart = 0;
     theme = key;
     scattered = -10;
     clearBatch(building);
@@ -201,20 +208,55 @@ export function createCafe(canvas: HTMLCanvasElement, tooltip: HTMLElement, even
     canvas.addEventListener(event, clearHover);
   }
 
-  const resize = new ResizeObserver(() => {
+  let maxRatio = low ? 1 : 1.7;
+  const fit = () => {
     const { clientWidth: width, clientHeight: height } = canvas;
     if (!width || !height) return;
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.7, Math.sqrt(3000000 / (width*height))));
+    renderer.setPixelRatio(Math.min(devicePixelRatio, maxRatio, Math.sqrt((low ? 1200000 : 3000000) / (width*height))));
     renderer.setSize(width,height,false);
     view.resize(width,height);
-  });
+  };
+  const resize = new ResizeObserver(fit);
   resize.observe(canvas);
+
+  // Step down if frames are slow: first drop shadows, lights and resolution, then give up on 3D.
+  function degrade() {
+    if (!low) {
+      low = true;
+      renderer.shadowMap.enabled = false;
+      sun.castShadow = false;
+      for (const light of [...lamps, hearth]) light.removeFromParent();
+      lamps.length = 0;
+      ambient.intensity += .3;
+      scene.traverse(node => { if (node instanceof T.Mesh) (Array.isArray(node.material) ? node.material : [node.material]).forEach(m => m.needsUpdate = true); });
+      maxRatio = 1;
+      fit();
+      return;
+    }
+    renderer.setAnimationLoop(null);
+    events.tooSlow?.();
+  }
+  let sampleStart = 0, sampleFrames = 0, checks = 0;
+  // Only off-screen canvases skip work; the tab-hidden case is handled in frame().
+  let onScreen = true;
+  const visibility = new IntersectionObserver(([e]) => { onScreen = e.isIntersecting; });
+  visibility.observe(canvas);
   let last = 0;
   let paused = false;
   let pauseAt = Infinity;
   function frame(now: number) {
-    if (document.hidden || paused && now > pauseAt) { last = now; return; }
-    if (now-last < 1000/60-1) return;
+    if (document.hidden || !onScreen || paused && now > pauseAt) { last = now; sampleStart = 0; return; }
+    if (now-last < 1000/(low ? 30 : 60)-1) return;
+    // Measure real frame rate over 2-second windows (first few only) and degrade when it's too low.
+    if (checks < 4) {
+      if (!sampleStart) { sampleStart = now; sampleFrames = 0; }
+      else if (++sampleFrames && now - sampleStart > 2000) {
+        const fps = sampleFrames * 1000 / (now - sampleStart);
+        checks++;
+        sampleStart = 0;
+        if (fps < (low ? 12 : 24)) { degrade(); return; }
+      }
+    }
     const dt = Math.min((now-last)/1000,.1);
     last = now;
     elapsed += dt;
@@ -245,8 +287,13 @@ export function createCafe(canvas: HTMLCanvasElement, tooltip: HTMLElement, even
   }
   return {
     start: () => renderer.setAnimationLoop(frame),
-    stop() { renderer.setAnimationLoop(null); resize.disconnect(); renderer.dispose(); },
     style, timeOfDay, ...view,
+    stop() {
+      renderer.setAnimationLoop(null);
+      visibility.disconnect();
+      resize.disconnect();
+      renderer.dispose();
+    },
     sync(items: Ingredient[], incoming: number, station: string, receipt: boolean) {
       clearHover();
       if (stock !== items) restock(items);

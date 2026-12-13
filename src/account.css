@@ -200,3 +200,31 @@ body.signin header.top { display: none; }
 .pm-menu a, .pm-menu button { display: block; text-align: left; width: 100%; padding: 9px 10px; border-radius: 9px; border: 0; background: none; font: 600 14px var(--font); color: var(--text); text-decoration: none; cursor: pointer; }
 .pm-menu a:hover, .pm-menu button:hover { background: var(--panel2); }
 .pm-menu #out { color: var(--chili); }
+
+/* Team (owner dashboard) */
+.pm-sec { padding: 6px 10px 4px; font: 700 11.5px var(--font); color: var(--dim); text-transform: uppercase; letter-spacing: .04em; }
+.pm-menu .pm-join { color: var(--saffron); }
+.tm .av { overflow: hidden; object-fit: cover; padding: 0; }
+.tm select { height: 34px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line2); background: #fff; font: 600 13px var(--font); color: var(--text); }
+.tm select:disabled { color: var(--dim); background: var(--panel2); }
+.tm .ib:disabled { opacity: .35; cursor: not-allowed; }
+.you { font: 700 10.5px var(--font); color: var(--saffron); background: #fff3e0; padding: 1px 7px; border-radius: 99px; margin-left: 4px; vertical-align: 2px; }
+.role-tag { font: 700 12px var(--font); padding: 3px 10px; border-radius: 99px; background: var(--track); color: var(--muted); }
+.role-tag.owner { background: #fff3e0; color: #8a4b00; } .role-tag.manager { background: rgba(18,160,102,.12); color: var(--mint); }
+.invite { display: flex; gap: 8px; flex-wrap: wrap; }
+.invite input { flex: 1 1 220px; height: 38px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line2); font: inherit; }
+.invite select { height: 38px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line2); background: #fff; font: 600 13px var(--font); }
+.invite .btn { height: 38px; }
+.role-help { margin: -2px 0 4px; line-height: 1.5; } .role-help b { color: var(--muted); }
+.newlink { display: grid; grid-template-columns: 1fr auto; gap: 8px 10px; align-items: center; background: #fff8ec; border: 1px solid #f3d6a6; border-radius: 14px; padding: 12px 14px; }
+.newlink > div { grid-column: 1 / -1; display: grid; gap: 2px; } .newlink small { color: var(--muted); font-size: 12.5px; }
+.newlink input { height: 34px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--line2); font: 12.5px var(--mono); background: #fff; min-width: 0; }
+.sub-h { font: 700 14px var(--display); margin: 8px 0 0; color: var(--muted); }
+.inv { border-style: dashed; }
+.danger { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 12px; }
+.danger summary { cursor: pointer; font-weight: 700; color: var(--muted); font-size: 13.5px; }
+.set-row { display: flex; gap: 8px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+.set-row input { height: 34px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--line2); font: inherit; flex: 1 1 200px; }
+.set-row small { color: var(--dim); font-size: 12px; }
+.btn.bad { background: var(--chili); color: #fff; }
+@media (max-width: 640px) { .tm { flex-wrap: wrap; } .tm select { margin-left: 52px; } }
