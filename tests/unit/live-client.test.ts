@@ -319,6 +319,19 @@ test('playback worklet: a real gap fades out (no click), counts one underrun and
   assert.equal(out[127], 0);
 });
 
+test('playback worklet: a barge-in while a reply is still prebuffering drops it, even if new audio arrives first', () => {
+  const p = loadWorklet(PLAYBACK_SOURCE, 48000)();
+  const out = new Float32Array(128);
+  p.port.onmessage!({ data: new Int16Array(1200).fill(16000).buffer }); // 50 ms of the old reply: under the prebuffer
+  p.process([], [[out]]);
+  p.port.onmessage!({ data: { flush: true } });
+  p.port.onmessage!({ data: new Int16Array(4800).fill(-16000).buffer }); // the next reply, before the worklet runs again
+  let positive = 0;
+  for (let b = 0; b < 4; b++) { p.process([], [[out]]); for (const v of out) if (v > 0) positive++; }
+  assert.equal(positive, 0, 'none of the old reply plays');
+  assert.ok((out[127] as number) < -0.1, 'the new reply plays');
+});
+
 test('capture worklet: 16 kHz PCM in 100 ms chunks, speech band kept, 12 kHz clatter filtered out', () => {
   const level = (freq: number, rate: number) => {
     const p = loadWorklet(CAPTURE_SOURCE, rate)();

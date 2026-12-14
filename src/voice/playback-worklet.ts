@@ -33,7 +33,8 @@ class Playback extends AudioWorkletProcessor {
     };
   }
   push(pcm) {
-    if (this.fadingOut && !this.playing) this.fadingOut = false;
+    // A flush that arrived while not playing (prebuffering or after an underrun) drops the old turn's audio first.
+    if (this.fadingOut && !this.playing) { this.clear(); this.fadingOut = false; this.need = PREBUFFER * IN_RATE; }
     if (this.size + pcm.length > this.ring.length) this.grow(this.size + pcm.length);
     const ring = this.ring, n = ring.length;
     for (let i = 0; i < pcm.length; i++) { ring[this.w] = pcm[i] / 0x8000; this.w = this.w + 1 === n ? 0 : this.w + 1; }
