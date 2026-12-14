@@ -1,0 +1,27 @@
+/* Shell accessibility and fallback rules that belong with the code in src/shell and src/ui. */
+
+/* One visible keyboard focus ring everywhere; more specific rules (the dock, the books) still win. */
+:focus-visible { outline: 3px solid var(--saffron); outline-offset: 2px; }
+
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+
+/* #notice stays in the accessibility tree when quiet; it is only clipped away. */
+#notice:not(.shown) { clip-path: inset(50%); opacity: 0; pointer-events: none; }
+
+/* The toast is a manual popover (top layer); undo the popover's centring, keep the toast's own box. */
+.toast[popover] { top: auto; right: auto; margin: 0; overflow: visible; width: max-content; max-width: min(92vw, 520px); }
+
+/* The simple view keeps the venue picker and shows a small lasting chip instead of the long message. */
+.floor.flat #venue:not([hidden]) { display: flex; }
+.floor.flat .floor-status.chip { font-size: 12px; padding: 6px 12px; }
+
+/* The talk button in a book's header (the dock is inert behind an open book). */
+.book-talk {
+  display: inline-flex; align-items: center; gap: 6px; flex: none; height: 40px; padding: 0 14px;
+  border: 2px solid currentColor; border-radius: 999px; background: transparent; color: inherit;
+  font: 700 14px var(--display, inherit); cursor: pointer;
+}
+.book-talk svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.book-talk[aria-pressed=true] { background: var(--saffron); border-color: var(--saffron); color: #fff; }
+.book-talk[data-state=connecting] { opacity: .75; }
+@media (max-width: 520px) { .book-talk { padding: 0 10px; } .book-talk span { display: none; } }

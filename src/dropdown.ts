@@ -3,10 +3,11 @@
 // Keyboard: arrows / Home / End move, Enter or Space picks, Esc closes, typing a letter jumps.
 // Screen readers get a button with aria-haspopup="listbox" and a role="listbox" of role="option" rows.
 // On phones the list opens as a bottom sheet.
+import { esc } from '../shared/text';
+
 let seq = 0;
 const CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5 9.5 18 20 6"/></svg>';
 const CARET = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>';
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 let openOne: (() => void) | null = null;
 
 function enhance(sel: HTMLSelectElement) {

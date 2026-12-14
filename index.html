@@ -24,11 +24,29 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Noto+Sans+Devanagari:wght@500&display=swap" media="print" onload="this.media='all'" />
-  <link rel="preload" as="image" href="/cafe-still.webp" fetchpriority="high" />
+  <script>/* The still picture of the venue this browser used last: preload it now and show it on the first paint. */
+  (function () {
+    var v = '', ok = { courtyard: 1, roastery: 1, lounge: 1, bazaar: 1 };
+    try { v = localStorage.getItem('stockbolo:theme:last') || localStorage.getItem('stockbolo:theme:demo') || ''; } catch (e) {}
+    if (!ok[v]) v = 'courtyard';
+    var big = v === 'courtyard' ? '/cafe-still.webp' : '/venues/' + v + '.webp', set = '/venues/' + v + '-640.webp 640w, ' + big + ' 1280w';
+    var l = document.createElement('link');
+    l.rel = 'preload'; l.as = 'image'; l.href = big;
+    l.setAttribute('imagesrcset', set); l.setAttribute('imagesizes', '100vw'); l.setAttribute('fetchpriority', 'high');
+    document.head.appendChild(l);
+    function put() {
+      var i = document.getElementById('still');
+      if (!i || i.getAttribute('src')) return;
+      i.sizes = '100vw'; i.srcset = set; i.src = big;
+      document.body.setAttribute('data-venue', v);
+    }
+    requestAnimationFrame(put);
+    document.addEventListener('DOMContentLoaded', put);
+  })();
+  </script>
   <link rel="stylesheet" href="/src/style.css" />
   <link rel="stylesheet" href="/src/account.css" />
   <link rel="stylesheet" href="/src/restaurant.css" />
-  <link rel="stylesheet" href="/src/ledger.css" />
   <link rel="stylesheet" href="/src/onepage.css" />
 </head>
 <body class="acc game" data-venue="courtyard">
@@ -45,9 +63,9 @@
     </header>
     <main id="main">
       <div class="floor">
-        <img id="still" src="/cafe-still.webp" alt="" fetchpriority="high" decoding="async">
+        <img id="still" alt="" width="1280" height="800" fetchpriority="high" decoding="async">
         <canvas id="restaurant" tabindex="0" aria-label="Explore the café. Arrow keys rotate, plus and minus zoom, Home resets the camera."></canvas>
-        <div id="tip" hidden></div><div id="notice" role="status" hidden></div>
+        <div id="tip" hidden></div><div id="notice" role="status" aria-live="polite"></div>
         <div class="camera" role="group" aria-label="View controls" hidden></div>
         <button id="venue" title="Themes" aria-haspopup="dialog" aria-controls="themes">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10 5 4h14l2 6M4 13v7h16v-7M9 20v-6h6v6M3 10a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0M9 10l1-6m5 6-1-6"/></svg>
@@ -67,7 +85,7 @@
 
         <section class="voice" id="dock" aria-label="Voice assistant">
           <div class="v-sr" id="status" role="status" aria-live="polite"><i></i><span>Offline</span></div>
-          <div class="v-log" id="transcript" hidden></div>
+          <div class="v-log" id="transcript" role="log" aria-live="polite" aria-relevant="additions" hidden></div>
           <form class="v-type" id="typeForm" autocomplete="off" hidden>
             <p class="v-reply" id="vReply" aria-live="polite"></p>
             <div class="v-row"><input id="typeIn" type="text" placeholder="Type to StockBolo…" aria-label="Type a message to StockBolo" />
@@ -75,7 +93,7 @@
           </form>
           <div class="ptt-wrap">
             <canvas id="wave"></canvas>
-            <button class="ptt" id="ptt" aria-label="Talk to StockBolo: tap to start or stop" aria-pressed="false">
+            <button class="ptt" id="ptt" aria-pressed="false"><span class="sr-only">Talk to StockBolo</span>
               <svg class="mascot" viewBox="0 0 120 120" aria-hidden="true">
                   <ellipse class="m-shadow" cx="60" cy="108" rx="30" ry="5"/>
                   <rect class="m-lid" x="40" y="14" width="40" height="12" rx="6"/>
@@ -94,7 +112,7 @@
         </section>
       </div>
     </main>
-    <div class="toast" id="toast"></div>
+    <div class="toast" id="toast" popover="manual" role="status"></div>
   </div>
   <dialog id="signin" class="ledger signin-book" aria-labelledby="signinTitle"></dialog>
   <script type="module" src="/src/app.ts"></script>

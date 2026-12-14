@@ -1,4 +1,6 @@
-import { esc } from './gauth';
+import { esc } from '../shared/text';
+import { MIC } from './ui/icons';
+import './ledger.css';
 import type { Venue } from './world/themes';
 
 // The painted flower, split bean and brass cup are the signs on the 3D counters.
@@ -31,15 +33,43 @@ const signs: Record<Venue, string> = {
     <circle cx="36" cy="36" r="7" fill="#ffda48"/>`,
 };
 
-export function ledgerHeader(venue: Venue, restaurant: string, title: string, summary: string) {
+/** A book's header: the venue's sign, the café and book names, an optional talk button and the close button. */
+export function ledgerHeader(venue: Venue, restaurant: string, title: string, summary: string, opts: { talk?: boolean } = {}) {
   return `<header class="book-head">
     <div class="signboard">
       <svg aria-hidden="true" class="house-mark" viewBox="0 0 72 72">${signs[venue]}</svg>
       <div class="book-name"><span>${esc(restaurant)}</span><h2 id="stationTitle">${esc(title)}</h2></div>
+      ${opts.talk ? `<button type="button" class="book-talk" aria-pressed="false">${MIC}<span>Talk</span></button>` : ''}
       <button class="leave" aria-label="Back to restaurant" autofocus>
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg>
       </button>
     </div>
     ${summary ? `<div class="book-summary">${summary}</div>` : ''}
   </header>`;
+}
+
+// The voice dock is inert behind an open book (a modal dialog), so each book has its own talk button.
+// It presses the mascot (the same tap handler) and mirrors the mascot's state.
+const TALK_TEXT: Record<string, string> = { connecting: 'Connecting…', muted: 'Muted' };
+function syncTalk() {
+  const ptt = document.getElementById('ptt');
+  if (!ptt) return;
+  const live = ptt.getAttribute('aria-pressed') === 'true';
+  const text = TALK_TEXT[ptt.dataset.state || ''] || (live ? 'Listening' : 'Talk');
+  document.querySelectorAll<HTMLButtonElement>('.book-talk').forEach((b) => {
+    b.setAttribute('aria-pressed', String(live));
+    b.dataset.state = ptt.dataset.state || 'idle';
+    const label = b.querySelector('span');
+    if (label && label.textContent !== text) label.textContent = text;
+    b.setAttribute('aria-label', live ? `Talk to StockBolo: ${text.toLowerCase()}, press to stop` : 'Talk to StockBolo');
+  });
+}
+const ptt = document.getElementById('ptt');
+if (ptt) new MutationObserver(syncTalk).observe(ptt, { attributes: true, attributeFilter: ['aria-pressed', 'data-state'] });
+
+export function wireTalk(dialog: HTMLElement) {
+  const b = dialog.querySelector<HTMLButtonElement>('.book-talk');
+  if (!b) return;
+  b.addEventListener('click', () => document.getElementById('ptt')?.click());
+  syncTalk();
 }
