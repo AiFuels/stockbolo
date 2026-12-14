@@ -151,6 +151,7 @@
 .ledger[data-book=orders] .dash { padding-block: var(--orders-pad, 4px); }
 .ledger .tab { display: flex; padding: 0; overflow: visible; }
 .ledger .map { height: 280px; border-radius: 14px; overflow: hidden; flex: none; }
+@media (max-width: 760px) { .ledger .map { height: 220px; } }
 .ledger .tgrid { align-items: start; grid-auto-rows: auto; }
 .ledger :is(.grid,.list,.blk,.ic,.sc2,.ic-nm,.or) { min-width: 0; grid-template-columns: minmax(0,1fr); }
 .ledger .grid { grid-template-columns: repeat(auto-fill,minmax(min(232px,100%),1fr)); }

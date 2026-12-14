@@ -191,6 +191,7 @@ body.live3d #still { opacity: 0; pointer-events: none; }
 #notice, .floor-status { bottom: 122px; left: 50%; transform: translateX(-50%); width: max-content; }
 .floor-status { bottom: 50%; }
 .floor.flat .floor-status { bottom: 122px; max-width: min(92vw, 520px); width: auto; pointer-events: auto; }
+.floor.flat .floor-status.chip { font-weight: 700; }
 .floor-status .link { background: none; border: 0; color: #ffd27a; font: inherit; text-decoration: underline; cursor: pointer; padding: 0 0 0 4px; }
 @media (max-width: 760px), (max-height: 540px) {
   .game .wrap .top { inset: 12px 14px auto; }
@@ -376,7 +377,6 @@ body.live3d #still { opacity: 0; pointer-events: none; }
   .camera button { min-width: 44px; min-height: 44px; }
   .game #notice, .game .floor-status { bottom: 230px; }
   .game .toast { bottom: 236px; }
-  .ledger .map { height: 220px; }
 }
 
 /* ---------- Venue dropdowns (src/dropdown.ts): the books' cream, border, radius and accent; never OS blue ---------- */
