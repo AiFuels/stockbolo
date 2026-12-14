@@ -48,10 +48,16 @@ export function initDock(o: { onTap: () => void; onType: () => void }) {
   function setCorner(c: Corner) { corner = c; try { localStorage.setItem(KEY, c); } catch { /* private mode */ } place(); }
 
   // Pointer: a tap toggles voice, a hold opens the text box, a drag moves the dock.
+  // After a drag or a hold, the click that ends the gesture must not count as a tap. That click does not
+  // always reach the mascot (after a drag the pointer is captured by the wrapper, so it fires there), so
+  // `suppress` is also cleared shortly after release and on the next press; otherwise the next real tap
+  // would be swallowed.
   let start: { x: number; y: number; l: number; t: number; id: number } | null = null;
   let dragging = false, suppress = false, holdTimer = 0;
+  const releaseSoon = () => window.setTimeout(() => { suppress = false; }, 350);
   wrap.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 || (e.target as HTMLElement).closest('.v-kbd')) return;
+    suppress = false;
     start = { x: e.clientX, y: e.clientY, l: dock.offsetLeft, t: dock.offsetTop, id: e.pointerId };
     dragging = false;
     holdTimer = window.setTimeout(() => { if (start && !dragging) { suppress = true; start = null; o.onType(); } }, LONG_PRESS);
@@ -65,10 +71,11 @@ export function initDock(o: { onTap: () => void; onType: () => void }) {
   });
   const end = (e: PointerEvent) => {
     clearTimeout(holdTimer);
+    if (suppress) releaseSoon(); // the end of a hold
     if (!start || e.pointerId !== start.id) return;
     start = null;
     if (!dragging) return;
-    dragging = false; suppress = true; dock.classList.remove('dragging');
+    dragging = false; suppress = true; releaseSoon(); dock.classList.remove('dragging');
     const r = rel(wrap), cx = (r.l + r.r) / 2, cy = (r.t + r.b) / 2;
     setCorner(`${cy < floor.clientHeight / 2 ? 't' : 'b'}${cx < floor.clientWidth / 2 ? 'l' : 'r'}` as Corner);
   };

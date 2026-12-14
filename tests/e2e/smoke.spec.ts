@@ -107,3 +107,35 @@ test('the café boots, switches venues, opens books and approves an order', asyn
 
   expect(problems, problems.join('\n')).toEqual([]);
 });
+
+test('the voice dock drags to a corner and the next tap still starts voice', async ({ page }) => {
+  const tokens: string[] = [];
+  await page.route('**/api/**', (r) => {
+    if (r.request().url().includes('/api/token')) tokens.push(r.request().url());
+    return r.fulfill({ status: 401, contentType: 'application/json', body: '{"error":"signed out"}' });
+  });
+  await page.goto('/');
+  const dock = page.locator('#dock');
+  await expect(dock).toHaveAttribute('data-corner', 'br');
+  // The dock's code loads lazily once the page is idle; dragging needs it.
+  await expect.poll(() => page.evaluate(() => !!(window as any).stockbolo?.agent), { timeout: 30_000 }).toBe(true);
+
+  // Wait for the dock to stop moving (it re-places itself as the stations appear).
+  let b = (await page.locator('#ptt').boundingBox())!;
+  await expect.poll(async () => {
+    const prev = b; b = (await page.locator('#ptt').boundingBox())!;
+    return prev.x === b.x && prev.y === b.y;
+  }, { intervals: [500] }).toBe(true);
+  const hit = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('#ptt') !== null, [b.x + b.width / 2, b.y + b.height / 2]);
+  expect(hit, 'the mascot is under the pointer').toBe(true);
+  const x0 = b.x + b.width / 2, y0 = b.y + b.height / 2;
+  await page.mouse.move(x0, y0);
+  await page.mouse.down();
+  for (let i = 1; i <= 40; i++) await page.mouse.move(x0 - (x0 - 60) * i / 40, y0 - (y0 - 160) * i / 40);
+  await page.mouse.up();
+  await expect(dock).toHaveAttribute('data-corner', 'tl');
+  expect(tokens).toEqual([]); // the drag itself is not a tap
+
+  await page.locator('#ptt').click();
+  await expect.poll(() => tokens.length).toBeGreaterThan(0);
+});
