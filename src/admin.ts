@@ -1,5 +1,6 @@
 // Super-admin page (/admin): every user and organisation. The server returns 403 to anyone not in ADMIN_EMAILS.
-import { signIn, signOut, api, esc, when } from './gauth';
+import { esc } from '../shared/text';
+import { signIn, signOut, api, when } from './gauth';
 
 const main = document.getElementById('main')!;
 const whoEl = document.getElementById('who')!;

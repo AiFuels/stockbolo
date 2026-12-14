@@ -1,6 +1,7 @@
 // "Nearby suppliers": real wholesalers near the café from Google Places, via our server (/api/places).
 // Self-contained: mountNearby(el, opts) draws into any element; results survive re-renders of the host.
-import { api, esc, when } from './gauth';
+import { esc } from '../shared/text';
+import { api, when } from './gauth';
 import './nearby.css';
 
 type Place = {
