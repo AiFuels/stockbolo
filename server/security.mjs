@@ -13,8 +13,9 @@ export const PROD = process.env.NODE_ENV === 'production';
 // Once the reports are clean, move it to Content-Security-Policy.
 const CSP_REPORT_ONLY = [
   "default-src 'self'",
-  // The hash is index.html's font-loading onload="this.media='all'"; keep it in step if that handler changes.
-  "script-src 'self' blob: 'unsafe-hashes' 'sha256-MhtPZXr7+LpJUY5qtMutB+qWfQtMaPccfe7QXtCcEYc=' https://accounts.google.com/gsi/client https://maps.googleapis.com https://maps.gstatic.com",
+  // The hashes are index.html's font-loading onload="this.media='all'" and its inline head script (the
+  // last venue's still picture); keep them in step if either changes.
+  "script-src 'self' blob: 'unsafe-hashes' 'sha256-MhtPZXr7+LpJUY5qtMutB+qWfQtMaPccfe7QXtCcEYc=' 'sha256-I/xmGaHG9GSC2OhwiTWxoR6CfI6NxT20/bEnwim45C0=' https://accounts.google.com/gsi/client https://maps.googleapis.com https://maps.gstatic.com",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style",
   "font-src 'self' https://fonts.gstatic.com",
   "img-src 'self' data: blob: https://*.googleusercontent.com https://*.gstatic.com https://*.googleapis.com https://*.ggpht.com https://tile.openstreetmap.org",
