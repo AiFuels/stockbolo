@@ -1,411 +1,139 @@
-.opening { margin-top: 38vh; text-align: center; font: 700 22px var(--display); }
-.acc .wrap:has(.floor) {
-  --paper: #fff6e3;
-  --trim: #633717;
-  --frame: #efbc70;
-  --text: #402318;
-  --dim: #735742;
-  --muted: #62402b;
-  --panel2: #fff1d8;
-  --track: #f0dfc4;
-  --line2: #dec49e;
-  --mint: #167059;
-  --chili: #b53519;
-  --saffron: #b84b14;
-  max-width: none;
-  padding: 0;
-  display: block;
-  color: var(--text);
-}
-.wrap:has(.floor) .top {
-  position: fixed;
-  inset: 20px 24px auto;
-  z-index: 3;
-  pointer-events: none;
-}
-.wrap:has(.floor) .top > * { pointer-events: auto; }
-.wrap:has(.floor) .brand, .spend, .camera, .stations, #venue {
-  color: #fff6df;
-  background: #392114f5;
-  border: 2px solid #efbe78;
-  border-radius: 22px;
-  box-shadow: 0 4px 0 #45200f, 0 8px 20px #2b100860;
-}
-.wrap:has(.floor) .brand { padding: 9px 18px 9px 10px; max-width: min(45vw, 440px); }
-.wrap:has(.floor) .mark { background: #ffb74f; flex: none; }
-.wrap:has(.floor) .brand > :last-child { min-width: 0; }
-.wrap:has(.floor) .sub { color: #ffda9f; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.wrap:has(.floor) .pm-btn { width: 46px; height: 46px; border: 3px solid #ffe0a6; }
-.spend {
-  position: fixed;
-  top: 27px;
-  right: 86px;
-  z-index: 2;
-  padding: 10px 18px;
-  text-decoration: none;
-  font-weight: 600;
-}
-.spend b { margin-left: 8px; color: #ffd078; font: 800 19px var(--display); }
-/* Restaurant picker */
-#themes {
-  width: min(940px, 94vw);
-  max-height: none;
-  margin: auto;
-  padding: 0;
-  color: inherit;
-  background: var(--paper);
-  border: 4px solid var(--trim);
-  border-radius: 25px;
-  box-shadow: 0 0 0 3px var(--frame), 0 22px 60px #28140080;
-}
-#themes::backdrop { background: #24100480; backdrop-filter: blur(4px); }
-
-.floor {
-  position: relative;
-  height: 100dvh;
-  overflow: hidden;
-  background: #805137;
-  isolation: isolate;
-}
-.floor [hidden] { display: none; }
-#restaurant { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
-#restaurant:active { cursor: grabbing !important; }
-.floor::after {
-  content: '';
-  pointer-events: none;
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(ellipse at 50% 46%, transparent 50%, #2e100338 100%),
-              linear-gradient(#2e100344, transparent 17%, transparent 82%, #2e100350);
-}
-.stations, .camera, #guide, #notice, #tip, .floor-status {
-  position: absolute;
-  z-index: 2;
-}
-.camera, .stations {
-  display: flex;
-  align-items: center;
-  padding: 6px;
-  gap: 6px;
-}
-.stations {
-  bottom: max(22px, env(safe-area-inset-bottom));
-  left: 50%;
-  transform: translateX(-50%);
-}
-.station {
-  border-radius: 16px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 18px 10px 11px;
-  text-decoration: none;
-  color: var(--text);
-  background: #fff2d4;
-  box-shadow: inset 0 -3px 0 #e7b777;
-  font: 800 18px/1.12 var(--display);
-  white-space: nowrap;
-  min-width: 158px;
-}
-.station small { display: block; margin-top: 2px; color: var(--muted); font: 600 12px var(--font); }
-.station .attention { color: var(--chili); }
-.station svg, .camera svg, #venue svg {
-  width: 23px;
-  height: 23px;
-  stroke: currentColor;
-  stroke-width: 1.85;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  fill: none;
-}
-.station svg { width: 39px; height: 39px; padding: 7px; border-radius: 13px; background: #216958; color: #fff9e8; }
-.station:where(#station-orders) svg { background: #b94823; }
-.station:where(#station-suppliers) svg { background: #744126; }
-.station:hover, .station:focus-visible { background: white; transform: translateY(-2px); }
-.camera { right: 23px; top: 50%; transform: translateY(-50%); flex-direction: column; border-radius: 26px; }
-.camera button { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; }
-.camera button:hover, .camera button[aria-pressed=true] { background: #75462a; color: #ffcd65; }
-#guide {
-  top: 50%;
-  right: 94px;
-  transform: translateY(-10%);
-  padding: 7px;
-  background: var(--paper);
-  border: 3px solid var(--trim);
-  border-radius: 18px;
-  box-shadow: 0 7px 20px #32160044;
-}
-#notice, #tip, .floor-status {
-  max-width: min(88vw, 450px);
-  background: #361f16f5;
-  color: #fff6de;
-  border: 1px solid #f6cc88;
-  font-weight: 600;
-  border-radius: 14px;
-  padding: 9px 14px;
-  pointer-events: none;
-  text-align: center;
-}
-#tip { font-size: 13px; max-width: 240px; }
-#notice, .floor-status { bottom: 122px; left: 50%; transform: translateX(-50%); width: max-content; }
-.floor-status { bottom: 50%; }
-@media (max-width: 760px), (max-height: 540px) {
-  .wrap:has(.floor) .top { inset: 12px 14px auto; }
-  .wrap:has(.floor) .brand { max-width: calc(100% - 62px); gap: 8px; padding: 6px 12px 6px 6px; border-radius: 17px; }
-  .wrap:has(.floor) .brand .name { font-size: 17px; }
-  .wrap:has(.floor) .brand .sub { font-size: 11px; }
-  .wrap:has(.floor) .mark { width: 34px; height: 34px; }
-  .camera { right: 8px; gap: 0; padding: 3px; }
-  .camera button { width: 36px; height: 36px; }
-  .camera svg { width: 20px; height: 20px; }
-  #guide { right: 60px; transform: translateY(-50%); }
-  .stations { padding: 4px; gap: 4px; bottom: max(12px, env(safe-area-inset-bottom)); }
-  .station { min-width: 0; width: min(22.8vw, 146px); font-size: 15px; padding: 6px 3px 9px; gap: 5px; justify-content: center; }
-  .station small { font-size: 10px; }
-  .station svg { width: 30px; height: 30px; padding: 5px; border-radius: 9px; }
-}
-@media (max-width: 540px) {
-  .station { flex-direction: column; text-align: center; }
-  .floor .camera { top: auto; bottom: max(118px, calc(env(safe-area-inset-bottom) + 104px)); right: 50%; transform: translateX(50%); flex-direction: row; }
-  .camera button { width: min(11.3vw, 42px); height: 38px; }
-  #guide { top: auto; bottom: 175px; transform: translateX(50%); right: 50%; width: max-content; }
-  #notice { bottom: 180px; }
-}
-@media (max-height: 460px) and (min-width: 541px) {
-  .camera { left: 10px; top: auto; bottom: 12px; right: auto; transform: none; }
-  .camera button { width: 35px; height: 30px; }
-  #guide { right: auto; left: 60px; }
+/* Venue themes. Each venue sets tokens only; the café chrome (onepage.css), the books (ledger.css)
+   and the voice dock read them. body carries data-venue, so the tokens reach every dialog too.
+   .game holds the shared defaults and the tokens derived from the others; it sits on the same element
+   as [data-venue], so a derived token always follows the venue's own values. */
+.game {
+  /* Café chrome boards: brand, venue picker, stations, camera, spend. */
+  --wood: #392114f5; --wood-ink: #fff6df; --wood-edge: #efbe78; --wood-deep: #45200f;
+  --wood-shadow: 0 4px 0 var(--wood-deep), 0 8px 20px #2b100860; --station-edge: #e7b777;
+  --board-bg: var(--wood); --board-ink: var(--wood-ink); --board-border: 2px solid var(--wood-edge);
+  --board-radius: 22px; --board-shadow: var(--wood-shadow);
+  /* Hints over the scene: #notice and #tip (and .floor-status, which never changes). */
+  --note-bg: #361f16f5; --note-ink: #fff6de; --note-border: 1px solid #f6cc88;
+  --tip-bg: var(--note-bg); --tip-ink: var(--note-ink); --tip-border: var(--note-border); --tip-radius: 14px; --tip-shadow: none;
+  --success: var(--accent);
+  /* Books. */
+  --gutter: clamp(16px, 1.6vw, 26px); --button: 9px; --tile: 10px; --leaf: #fff9e9;
+  --book-surface: var(--surface); --book-panel: var(--panel2);
+  --rule-color: var(--line2); --rule: 1px solid var(--rule-color);
+  --depth: 0 3px 0 color-mix(in srgb, var(--accent) 62%, black);
+  /* Voice dock. */
+  --dk-drop: 0 10px 26px #2b100870;
+  --dk-accent: var(--sign); --dk-round: 50%; --dk-line: var(--rule-color); --dk-font: var(--font);
 }
 
-#guide {
-  width: min(292px, 92vw);
-  padding: 16px;
-  transform: translateY(-50%);
-}
-#guide b { font: 800 18px var(--display); }
-#guide p { margin: 9px 0 0; font-size: 13px; }
-.touch-help { display: none; }
-@media (hover: none) {
-  .mouse-help { display: none; }
-  .touch-help { display: block; }
-}
-@media (max-width: 540px) {
-  #guide { transform: translateX(50%); }
-}
-
-/* Venue switcher. Thumbnails are snapshots of these exact 3D sets. */
-#venue {
-  position: absolute;
-  z-index: 2;
-  top: 28px;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  gap: 9px;
-  align-items: center;
-  font: 700 16px var(--display);
-  padding: 11px 16px;
-  white-space: nowrap;
-}
-#venue[hidden] { display: none; }
-#venue:hover { filter: brightness(1.18); }
-#venue svg:last-child { width: 16px; height: 16px; }
-#themes { width: min(600px, 92vw); max-height: 90dvh; }
-.chooser { padding: 18px; }
-.chooser-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
-.chooser-head h2 { color: inherit; font: 800 24px var(--display); text-transform: none; }
-.chooser-head button {
-  font-size: 24px;
-  width: 36px;
-  height: 36px;
-  line-height: 1;
-  border-radius: 50%;
-  background: var(--track);
-}
-.venues { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
-.venues button {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  text-align: left;
-  background: white;
-  padding: 0 0 13px;
-  border: 2px solid var(--line2);
-  border-radius: 14px;
-  overflow: hidden;
-}
-.venues img { display: block; width: 100%; height: auto; }
-.venues strong { padding: 10px 12px 3px; font: 800 17px var(--display); }
-.venues small { padding: 0 12px; color: var(--muted); font-size: 13px; }
-.venues button:hover, .venues button[aria-pressed=true] { border-color: var(--mint); }
-.venues button[aria-pressed=true]::after {
-  content: '✓';
-  position: absolute;
-  right: 8px;
-  top: 8px;
-  background: var(--mint);
-  color: white;
-  font-weight: bold;
-  border: 2px solid white;
-  border-radius: 50%;
-  width: 25px;
-  height: 25px;
-  display: grid;
-  place-items: center;
-}
-@media (max-width: 1080px) {
-  .wrap:has(.floor) .brand { max-width: 28vw; }
-  #venue { left: 46%; font-size: 14px; padding: 10px; }
-}
-@media (max-width: 890px), (max-height: 540px) {
-  .wrap:has(.floor) .brand { max-width: calc(100% - 65px); }
-  #venue { left: auto; right: 15px; top: 77px; transform: none; gap: 5px; padding: 8px 11px; }
-  .spend { top: 77px; left: 15px; right: auto; font-size: 12px; padding: 8px 10px; max-width: 49vw; }
-  .spend b { font-size: 15px; }
-  #venue svg:first-child { width: 19px; height: 19px; }
-}
-@media (min-width: 761px) and (max-width: 890px) and (min-height: 541px) {
-  .spend, #venue { top: 96px; }
-}
-@media (max-width: 540px) {
-  #venue { font-size: 12px; }
-  .chooser { padding: 10px; }
-  .chooser-head { margin-bottom: 9px; }
-  .chooser-head h2 { font-size: 18px; }
-  .venues { gap: 7px; }
-  .venues strong { padding: 9px 7px 3px; font-size: 14px; }
-  .venues small { padding: 0 7px; font-size: 12px; }
-}
-@media (max-width: 395px) {
-  #venue svg:first-child { display: none; }
-  .spend, #venue { padding: 7px; font-size: 11px; }
-  .spend b { margin-left: 3px; font-size: 13px; }
-  .spend span { display: none; }
-  .spend::first-letter { text-transform: uppercase; }
-}
-
-/* Mango Courtyard — teak signboards, a brass inlay and block-printed hems. */
-[data-venue=courtyard] .wrap {
+/* Mango Courtyard: teak signboards, a brass inlay and block-printed hems. */
+[data-venue=courtyard] {
+  --surface: #fff6e3; --panel2: #fff1d8; --track: #f0dfc4; --line2: #dec49e;
+  --on-surface: #402318; --muted: #62402b; --dim: #735742;
+  --accent: #167059; --warn: #b84b14; --danger: #b53519;
+  --trim: #633717; --frame: #efbc70;
   --hem: conic-gradient(from 45deg, #913f23 25%, #ebb855 0 50%, #17645a 0 75%, #ebb855 0) 0 0 / 18px 9px;
+  --camera-radius: 26px; --hem-display: block; --station-icon-radius: 50% 50% 6px 6px;
+  --venue-radius: 8px 25px; --venue-ink: #ffda9f; --venue-shadow: inset 0 0 0 3px #392114, inset 0 0 0 4px #aa7746, 0 4px #461b0d;
+  --edge: 13px; --radius: 23px; --sign: #0d6055; --foil: #ffdb8a;
+  --book-surface: #fff4d9; --book-panel: #fbe5b7;
+  --binding: repeating-linear-gradient(2deg, transparent 0 3px, #4d190d28 4px, transparent 6px 9px),
+    linear-gradient(120deg, #b36a2c, #793618 32%, #a45720 80%, #7b391c);
+  --book-frame: inset 0 2px 0 #ffd587, inset 0 0 0 3px #e29747, 0 0 0 3px #4a200e, 0 7px 0 3px #51210d, 0 25px 58px #26110299;
+  --head-rule: 3px double #be8543; --summary-rule: 0; --mark-filter: drop-shadow(0 2px #073b36);
+  --signboard-bg: linear-gradient(110deg, #ffffff0c, #081a1b19), repeating-linear-gradient(0deg, transparent 0 4px, #092a2714 5px 6px), var(--sign);
+  --signboard-shadow: inset 0 0 0 2px #542918, inset 0 0 0 4px #efb359, inset 0 -8px 18px #002b2644; --signboard-text-shadow: 0 2px #073b36;
+  --leave-bg: #743619; --leave-shadow: inset 0 0 0 2px #b06730, 0 3px 0 #482311;
+  --dash-bg: linear-gradient(90deg, #bb803916, transparent 12%, transparent 88%, #bb803916), repeating-linear-gradient(0deg, transparent 0 3px, #c0793010 4px), var(--book-surface);
+  --dash-shadow: inset 0 -3px #eca95280, inset 0 1px 12px #a9601e29;
+  --tile-shadow: 0 3px #e4bd81; --depth: inset 0 2px #ffffff2e, 0 3px #08443b;
+  --dk-face: var(--surface); --dk-ring: var(--wood-edge); --dk-edge: var(--wood-deep);
+  --dk-paper: var(--book-surface); --dk-line: #dcaa63; --dk-radius: 18px; --dk-text: #3a1d0e;
 }
-[data-venue=courtyard] #venue {
-  border-radius: 8px 25px;
-  box-shadow: inset 0 0 0 3px #392114, inset 0 0 0 4px #aa7746, 0 4px #461b0d;
-  color: #ffda9f;
-}
-[data-venue=courtyard] .station svg { border-radius: 50% 50% 6px 6px; }
-[data-venue=courtyard] #themes::before { content: ''; display: block; height: 9px; background: var(--hem); }
 
-/* Block Roastery — enamel signs and numbered, square-cut counter tickets. */
-.acc[data-venue=roastery] .wrap {
-  --paper: #f6f6f2; --panel2: #eeefed; --line2: #c4c8ce; --track: #e6e8ed;
-  --text: #141821; --muted: #3f4553; --dim: #575c64;
-  --mint: #173ec1; --saffron: #153abe; --chili: #b63714;
-  --trim: #16191e; --frame: #16191e; --display: 'Helvetica Neue', Arial, sans-serif;
+/* Block Roastery: enamel signs and numbered, square-cut counter tickets. */
+[data-venue=roastery] {
+  --surface: #f6f6f2; --panel2: #eeefed; --track: #e6e8ed; --line2: #c4c8ce;
+  --on-surface: #141821; --muted: #3f4553; --dim: #575c64;
+  --accent: #173ec1; --warn: #153abe; --danger: #b63714;
+  --trim: #16191e; --frame: var(--trim); --display: 'Helvetica Neue', Arial, sans-serif;
+  --board-bg: var(--surface); --board-ink: var(--on-surface); --board-border: 2px solid var(--trim);
+  --board-radius: 2px; --board-shadow: 4px 4px 0 var(--trim);
+  --tip-bg: var(--board-bg); --tip-ink: var(--board-ink); --tip-border: var(--board-border);
+  --tip-radius: var(--board-radius); --tip-shadow: var(--board-shadow);
+  --guide-border: var(--board-border); --guide-radius: var(--board-radius); --guide-shadow: var(--board-shadow);
+  --chrome-case: uppercase; --chrome-tracking: .035em; --vignette: linear-gradient(#0c162a2e, transparent 14%, transparent 86%, #0c162a38);
+  --mark-bg: var(--accent); --mark-ink: white; --mark-color: white; --mark-radius: 1px; --venue-bg: var(--accent); --venue-ink: white;
+  --sub-ink: var(--accent); --spend-ink: var(--accent); --pm-edge: var(--trim); --still: url(/venues/roastery.webp);
+  --station-bg: transparent; --station-radius: 0; --station-shadow: none; --station-hover: #e0e6fd; --station-icon-display: none;
+  --camera-on-bg: var(--accent); --camera-on-ink: white;
+  --station-size-narrow: clamp(10px,2.8vw,13px); --station-note-size-narrow: clamp(8px,2.2vw,11px);
+  --themes-border: 1px solid var(--trim); --themes-radius: 0; --themes-shadow: 6px 6px 0 var(--trim); --dk-kbd-radius: 4px;
+  --edge: 5px; --radius: 5px; --button: 1px; --tile: 1px; --depth: none; --leaf: #fff;
+  --book-surface: #efeeea; --sign: #193fb8; --foil: white; --binding: #191c21; --rule-color: #a8acae;
+  --book-frame: 6px 7px var(--dk-edge), 0 18px 52px #14182660;
+  --signboard-gap: 18px; --name-pad-narrow: 11px; --title-case: uppercase; --title-weight: 900; --title-tracking: -.04em;
+  --leave-bg: transparent; --leave-radius: 0; --summary-bg: #202328; --summary-ink: #eee; --summary-strong: white;
+  --list-gap: 12px; --orders-pad: var(--gutter); --reject-ink: var(--on-surface);
+  --bar-track: repeating-linear-gradient(90deg, #d0d1d1 0 7px, transparent 7px 9px);
+  --dk-face: var(--leaf); --dk-ring: var(--binding); --dk-edge: #11151a; --dk-round: 10px;
+  --dk-paper: var(--leaf); --dk-radius: 4px; --dk-text: var(--dk-edge);
 }
-[data-venue=roastery] .wrap :is(.brand, .camera, .stations, .spend, #venue, #notice, #tip, #guide) {
-  border: 2px solid var(--trim);
-  color: var(--text);
-  background: var(--paper);
-  border-radius: 2px;
-  box-shadow: 4px 4px 0 var(--trim);
-}
-[data-venue=roastery] .wrap :is(.mark,.camera button, .venues button, .chooser-head button) { border-radius: 1px; }
-[data-venue=roastery] .wrap .mark, [data-venue=roastery] .wrap #venue,
-[data-venue=roastery] .camera button:is(:hover,[aria-pressed=true]) { background: var(--mint); color: white; }
-[data-venue=roastery] .mark svg { fill: white; }
-[data-venue=roastery] .wrap .pm-btn { border-color: var(--trim); }
-[data-venue=roastery] .wrap :is(.sub, .spend b) { color: var(--mint); }
-[data-venue=roastery] .floor::after { background: linear-gradient(#0c162a2e, transparent 14%, transparent 86%, #0c162a38); }
-[data-venue=roastery] :is(.station, .spend, #venue) { text-transform: uppercase; letter-spacing: .035em; }
-[data-venue=roastery] .stations { counter-reset: number; gap: 0; }
-[data-venue=roastery] .station {
-  border-radius: 0;
-  background: transparent;
-  font-size: clamp(12px,1.25vw,16px);
-  box-shadow: none;
-  counter-increment: number;
-}
-[data-venue=roastery] .station + .station { border-left: 1px solid var(--trim); }
-[data-venue=roastery] .station svg { display: none; }
-[data-venue=roastery] .station::before { content: '0' counter(number); font: 600 1.15em var(--mono); color: var(--mint); }
-[data-venue=roastery] .station:hover { background: #e0e6fd; }
-[data-venue=roastery] .station small { font-family: var(--mono); text-transform: none; letter-spacing: 0; }
-[data-venue=roastery] #themes { border-radius: 0; border-width: 1px; box-shadow: 6px 6px 0 var(--trim); }
 
-/* Canopy Coffee — curved walnut and green leather with fine brass rules. */
-.acc[data-venue=lounge] .wrap {
-  --paper: #faf7ed; --panel2: #efece1; --line2: #d2c2a8; --track: #e4e9dc;
-  --text: #13372d; --muted: #445e53; --dim: #4f5c53;
-  --mint: #126047; --saffron: #895328; --chili: #a73a26;
+/* Canopy Coffee: curved walnut and green leather with fine brass rules. */
+[data-venue=lounge] {
+  --surface: #faf7ed; --panel2: #efece1; --track: #e4e9dc; --line2: #d2c2a8;
+  --on-surface: #13372d; --muted: #445e53; --dim: #4f5c53;
+  --accent: #126047; --warn: #895328; --danger: #a73a26;
   --trim: #123f31; --frame: #cba76e; --display: Georgia, 'Times New Roman', serif;
-}
-[data-venue=lounge] .wrap :is(.brand,.camera,.stations,.spend,#venue,#notice,#tip) {
-  border: 1px solid var(--frame);
-  background: #0e392ef7;
-  border-radius: 60px;
-  box-shadow: 0 0 0 3px var(--trim), 0 6px 14px #1a190f50;
-  color: #fff7df;
-}
-[data-venue=lounge] .wrap .mark { border-radius: 50%; background: #e0bf84; box-shadow: none; }
-[data-venue=lounge] .wrap .pm-btn { border-color: var(--frame); }
-[data-venue=lounge] .station, [data-venue=lounge] .floor .station svg {
-  background: transparent;
-  color: #fff7e1;
-  border-radius: 42px;
-  box-shadow: none;
-}
-[data-venue=lounge] .station small { color: #c3ded1; }
-[data-venue=lounge] .station .attention, [data-venue=lounge] .floor .station svg { color: #f7cf86; }
-[data-venue=lounge] .station:hover, [data-venue=lounge] .camera button:is(:hover,[aria-pressed=true]) { background: #286953; }
-[data-venue=lounge] #themes { border: 5px double var(--trim); border-radius: 32px; }
-
-/* Chaat Gali — painted vendor boards, a striped awning and tear-off tabs. */
-.acc[data-venue=bazaar] .wrap {
-  --paper: #fffae6; --panel2: #fff4cd; --track: #f3e4be; --line2: #ddb87c;
-  --text: #421e18; --muted: #693b27; --dim: #704134; --chili: #b52112;
-  --mint: #00685c; --saffron: #ad2c16; --trim: #551f15; --frame: #ffca3f;
-  --awning: repeating-linear-gradient(90deg, #cd3520 0 21px,#ffecbb 21px 42px);
-  --display: 'Trebuchet MS', 'Bricolage Grotesque', sans-serif;
-}
-[data-venue=bazaar] .wrap :is(.brand, #venue, .camera, .stations, .spend) {
-  background: #9a251c;
-  border: 2px solid #ffda6d;
-  border-radius: 9px;
-  box-shadow: 0 3px 0 2px var(--trim), 0 6px 12px #44120f55;
-}
-[data-venue=bazaar] .wrap #venue, [data-venue=bazaar] .wrap .camera { background: #005951; }
-[data-venue=bazaar] .wrap .mark { background: #ffce44; border-radius: 6px; }
-[data-venue=bazaar] .camera button:is(:hover,[aria-pressed=true]) { background: #043832; }
-[data-venue=bazaar] .station { border-radius: 5px; box-shadow: none; }
-[data-venue=bazaar] .floor .station svg { background: transparent; border-radius: 0; color: var(--mint); border-right: 2px dashed #dba864; }
-[data-venue=bazaar] #station-orders svg { color: var(--chili); }
-[data-venue=bazaar] .station:hover { background: #ffdd70; }
-[data-venue=bazaar] #themes { border-radius: 12px; }
-[data-venue=bazaar] #themes::before { content: ''; display: block; height: 14px; background: var(--awning); }
-@media (max-width: 540px) {
-  [data-venue=bazaar] .floor .station svg { border: none; }
-  [data-venue=lounge] .wrap .stations { border-radius: 27px; }
+  --board-bg: #0e392ef7; --board-ink: #fff7df; --board-border: 1px solid var(--frame);
+  --board-radius: 60px; --board-shadow: 0 0 0 3px var(--trim), 0 6px 14px #1a190f50;
+  --tip-bg: var(--board-bg); --tip-ink: var(--board-ink); --tip-border: var(--board-border);
+  --tip-radius: var(--board-radius); --tip-shadow: var(--board-shadow);
+  --mark-bg: #e0bf84; --mark-radius: 50%; --mark-shadow: none; --pm-edge: var(--frame); --still: url(/venues/lounge.webp);
+  --station-bg: transparent; --station-ink: #fff7e1; --station-radius: 42px; --station-shadow: none; --station-hover: #286953;
+  --station-note-ink: #c3ded1; --station-alert-ink: #f7cf86;
+  --station-icon-bg: transparent; --station-icon-ink: var(--station-alert-ink); --station-icon-radius: var(--station-radius);
+  --camera-on-bg: var(--station-hover); --themes-border: 5px double var(--trim); --themes-radius: 32px;
+  --edge: 16px; --radius: 32px; --button: 30px; --tile: 14px; --depth: none;
+  --sign: #103a30; --foil: #f1d094; --book-panel: #f2ebd9; --rule-color: #d6c5a4;
+  --binding: linear-gradient(110deg, #1b5341, #0b2f26 66%, #12392f);
+  --book-frame: inset 0 0 0 5px #12392f, inset 0 0 0 6px var(--dk-ring), 0 0 0 2px #1a241e, 0 5px 0 var(--dk-edge), 0 18px 52px #190f09aa;
+  --signboard-bg: transparent; --signboard-pad: 10px 21px; --signboard-pad-narrow: 6px 14px; --name-pad-narrow: 5px;
+  --title-weight: 500; --title-tracking: .005em; --summary-top: 3px double #a47c3b;
+  --dk-face: #fbf6ea; --dk-ring: #d6b26a; --dk-edge: #03231b;
+  --dk-paper: var(--dk-face); --dk-radius: 26px; --dk-text: #12241d;
 }
 
-@media (max-width: 670px), (max-height: 460px) {
-  .station { flex-direction: column; text-align: center; gap: 4px; font-size: clamp(12px,3.5vw,15px); }
-  .station small { font-size: clamp(9px,2.55vw,11px); }
-  [data-venue=bazaar] .floor .station svg { border: none; }
-  [data-venue=roastery] .station { font-size: clamp(10px,2.8vw,13px); }
-  [data-venue=roastery] .station small { font-size: clamp(8px,2.2vw,11px); }
-}
-@media (max-height: 460px) and (min-width: 541px) {
-  .stations { left: calc(50% + 21px); }
-  .station { width: min(20.8vw, 136px); }
+/* Chaat Gali: painted vendor boards, a striped awning and tear-off tabs. */
+[data-venue=bazaar] {
+  --surface: #fffae6; --panel2: #fff4cd; --track: #f3e4be; --line2: #ddb87c;
+  --on-surface: #421e18; --muted: #693b27; --dim: #704134;
+  --accent: #00685c; --warn: #ad2c16; --danger: #b52112;
+  --trim: #551f15; --frame: #ffca3f; --display: 'Trebuchet MS', 'Bricolage Grotesque', sans-serif;
+  --hem: repeating-linear-gradient(90deg, #cd3520 0 21px, #ffecbb 21px 42px); --hem-height: 14px;
+  --board-bg: #9a251c; --board-border: 2px solid #ffda6d; --board-radius: 9px;
+  --board-shadow: 0 3px 0 2px var(--trim), 0 6px 12px #44120f55;
+  --hem-display: block; --venue-bg: #005951; --mark-bg: #ffce44; --mark-radius: 6px; --still: url(/venues/bazaar.webp);
+  --station-radius: 5px; --station-shadow: none; --station-hover: #ffdd70; --camera-on-bg: #043832;
+  --station-icon-bg: transparent; --station-icon-radius: 0; --station-icon-ink: var(--accent); --station-icon-edge: 2px dashed #dba864;
+  --themes-radius: 12px;
+  --edge: 7px; --radius: 13px; --button: 5px; --tile: 4px; --leaf: #fffbdf;
+  --book-surface: #f8d486; --sign: #ad281c; --foil: #ffe690; --binding: #006356; --rule-color: #bd813d;
+  --book-frame: 0 0 0 3px var(--dk-ring), 0 0 0 5px var(--dk-edge), 0 7px 0 5px var(--dk-edge), 0 24px 48px #2d1605a8;
+  --signboard-pad: 33px 16px; --signboard-pad-narrow: 33px 12px; --signboard-shadow: inset 0 -4px #fcbb33; --signboard-text-shadow: 2px 2px #6f170f;
+  --title-case: uppercase; --title-weight: 900; --title-tracking: .03em; --title-ink: #fff7bb;
+  --leave-bg: #751e10; --leave-radius: 8px; --summary-bg: var(--binding); --summary-ink: #fff; --summary-strong: #ffe78f; --summary-rule: 0;
+  --list-gap: 12px; --orders-pad: var(--gutter);
+  --dk-face: var(--leaf); --dk-ring: #ffc842; --dk-edge: #492017; --dk-round: 22px;
+  --dk-paper: var(--leaf); --dk-radius: 10px; --dk-text: #3b1a10;
 }
 
-/* Only simple view uses a still. All stations and the theme picker stay available. */
-.floor.flat { background: #805137 url(/cafe-still.jpg) center / cover no-repeat; }
-[data-venue=roastery] .floor.flat { background-image: url(/venues/roastery.webp); }
-[data-venue=lounge] .floor.flat { background-image: url(/venues/lounge.webp); }
-[data-venue=bazaar] .floor.flat { background-image: url(/venues/bazaar.webp); }
-.floor.flat #restaurant { display: none; }
-.floor.flat .floor-status { bottom: 122px; max-width: min(92vw, 520px); width: auto; pointer-events: auto; }
-.floor-status .link { background: none; border: 0; color: #ffd27a; font: inherit; text-decoration: underline; cursor: pointer; padding: 0 0 0 4px; }
-.floor.flat #venue { display: none; }
+@media (max-width: 760px), (max-height: 540px) {
+  [data-venue=courtyard] { --brand-radius: 17px; }
+}
+@media (max-width: 760px), (max-height: 460px) {
+  [data-venue=bazaar] { --station-icon-edge: 0; }
+}
+/* Phones: tighter book frames. */
+@media (max-width: 959px) {
+  .game { --gutter: 14px; }
+  [data-venue=courtyard] { --edge: 9px; }
+  [data-venue=lounge] { --edge: 10px; --radius: 24px; }
+}
