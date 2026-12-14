@@ -3,7 +3,7 @@
 # Secrets come only from Infisical (folder /stockbolo) via personal-secret; nothing is typed into a console.
 # gcloud runs as Eric's personal account from ~/AiFuels/.gcloud, never the default gcloud login.
 #
-# Gate, in order: clean tree on a commit that is on origin/main -> typecheck, tests, build -> every secret
+# Gate, in order: clean tree on a commit that is on origin/main -> build (typecheck + api bundle), tests -> every secret
 # non-empty -> Cloud Build -> new revision with NO traffic (startup probe on /health) -> curl its /health
 # and / -> only then move traffic to it. Any failure stops the script and production is untouched.
 #
@@ -31,9 +31,9 @@ SHA=$(git rev-parse --short HEAD)
 IMAGE="$REGION-docker.pkg.dev/$PROJECT/cloud-run-source-deploy/$SERVICE:$SHA$DIRTY"
 
 # ---- 2. Checks: the same ones as before a push ----
-npm run typecheck
-npm test
+# build runs typecheck first and bundles api/ (build:api); the server tests import that bundle, so test after it.
 npm run build
+npm test
 
 # ---- 3. Secrets: all present, never echoed ----
 GMAPS_KEY=$(personal-secret /stockbolo GMAPS_KEY)
@@ -74,7 +74,7 @@ CANDIDATE=${TAG:-c-$SHA}
 g run deploy "$SERVICE" --region "$REGION" --image "$IMAGE" --service-account "$RUNTIME_SA" \
   --no-traffic --tag "$CANDIDATE" \
   --env-vars-file "$envf" --allow-unauthenticated --timeout 3600 --min-instances 0 --max-instances 4 \
-  --cpu 1 --memory 512Mi --concurrency 40 --cpu-boost --no-session-affinity \
+  --cpu 1 --memory 512Mi --concurrency 40 --no-cpu-boost --no-session-affinity \
   --startup-probe "httpGet.path=/health,httpGet.port=8080,periodSeconds=2,timeoutSeconds=2,failureThreshold=30"
 REV=$(g run services describe "$SERVICE" --region "$REGION" --format='value(status.latestCreatedRevisionName)')
 URL=$(g run services describe "$SERVICE" --region "$REGION" --format='value(status.traffic[].url)' | tr ';' '\n' | grep "^https://$CANDIDATE---" || true)

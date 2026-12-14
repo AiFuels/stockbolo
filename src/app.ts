@@ -7,7 +7,7 @@ import type { createCafe } from './cafe';
 import { signIn, signOut, api, esc, when, returning, token } from './gauth';
 import { getState, subscribe, tools, isLow, resetDemo, countItem, fmt, type State } from './store';
 import { loadCloud, cloudActive, can as canCloud } from './cloud';
-import { voiceHooks, agent, noteToAgent } from './voice';
+import { voiceHooks, noteToAgent, voiceAgent, mountVoiceLazily } from './voice/hooks';
 import { mountNearby } from './nearby';
 import { venueSelects } from './dropdown';
 import { convoHooks } from './convo';
@@ -628,7 +628,6 @@ async function enterCloud() {
   document.body.dataset.role = ME.role;
   try { await reloadCafe(); }
   catch (e: any) { toast(e.message, 'bad'); setSubtitle(); return; }
-  agent.cafe = ME.org.name;
   panels?.orderHtml.clear();
   choose(savedVenue());
   setSubtitle();
@@ -663,6 +662,8 @@ const TOOL_STATION: Record<string, string> = {
   mark_delivered: 'orders', receive_goods: 'orders', compare_suppliers: 'suppliers', list_orders: 'orders', daily_summary: 'activity',
 };
 const pinged: Record<string, number> = {};
+// Voice activity (speaking, tools, status) keeps the idle 3D scene drawing.
+voiceHooks.activity = () => game?.wake();
 voiceHooks.tool = (name, _args, result) => {
   const station = TOOL_STATION[name];
   if (!result?.ok || !station) return;
@@ -688,4 +689,5 @@ if (token() || returning() || params.get('invite')) {
   // If Google doesn't sign them in quietly, fall back to the demo label.
   window.setTimeout(() => { if (!ME) setSubtitle(); }, 6000);
 }
-(window as any).stockbolo = { tools, getState, agent };
+(window as any).stockbolo = { tools, getState, get agent() { return voiceAgent(); } };
+mountVoiceLazily();

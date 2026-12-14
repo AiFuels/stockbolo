@@ -42,7 +42,6 @@
     "leaflet": "^1.9.4",
     "playwright-core": "^1.66.0",
     "three": "^0.180.0",
-    "three-mesh-bvh": "^0.10.1",
     "tsx": "^4.23.16",
     "typescript": "^7.0.2",
     "vite": "^8.4.2"
