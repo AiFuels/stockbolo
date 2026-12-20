@@ -28,7 +28,7 @@
   "license": "ISC",
   "dependencies": {
     "@google-cloud/firestore": "^9.4.1",
-    "google-auth-library": "^11.4.0",
+    "google-auth-library": "^11.4.1",
     "ws": "8.23.2"
   },
   "devDependencies": {
